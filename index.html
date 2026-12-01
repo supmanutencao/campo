@@ -117,7 +117,7 @@ dialog .row{display:flex;gap:8px}.dialog .row .btn,dialog .row .btn{flex:1}
 <dialog id="dlg"><p id="dlg-msg"></p><div class="row"><button class="btn sec" id="dlg-no">Cancelar</button><button class="btn" id="dlg-yes">Confirmar</button></div></dialog>
 <script>
 'use strict';
-const VERSAO='9';
+const VERSAO='10';
 const CHAVE='corsair-campo-v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -486,8 +486,12 @@ function processarTexto(t){const lidosL=lerLeituras(t),lidasD=lerDemandas(t);
 // ---------- 1.8 (01/12/2026): versão por link ----------
 // O Corsair pode mandar a lista dentro do próprio link: https://.../#m=<texto em base64url>.
 // O que vem depois do "#" fica só no aparelho (não vai para o servidor da página).
-function textoDoLink(){const h=location.hash||'';if(!/^#m=/.test(h))return '';try{let b=h.slice(3).replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const bin=atob(b),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new TextDecoder().decode(bytes);}catch(e){return '';}}
-function abrirDoLink(){const t=textoDoLink();if(!t)return;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}processarTexto(t);}
+// "#z=" = texto comprimido (deflate-raw), "#m=" = texto puro.
+async function textoDoLink(){const h=location.hash||'',m=h.match(/^#([mz])=(.+)$/);if(!m)return '';try{let b=m[2].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const bin=atob(b),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  if(m[1]==='m')return new TextDecoder().decode(bytes);
+  if(!window.DecompressionStream){toast('Este navegador é antigo para abrir o link. Atualize o navegador ou cole a mensagem.');return '';}
+  return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();}catch(e){toast('Não foi possível abrir o link. Peça a mensagem para colar.');return '';}}
+async function abrirDoLink(){const t=await textoDoLink();if(!/^#[mz]=/.test(location.hash||''))return;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}if(t)processarTexto(t);}
 window.addEventListener('hashchange',abrirDoLink);
 // Na internet (https), a página fica guardada no aparelho e abre mesmo sem sinal.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
