@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d5c66">
+<title>Campo Corsair</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--text:#1d2a2e;--muted:#6b777a;--border:#dfe3e2;--accent:#1d5c66;--accent-soft:#e3eff0;--insp:#2f6fb3;--insp-soft:#e6eef8;--troca:#2e7d4f;--troca-soft:#e5f3ea;--warn:#8a5a00;--warn-soft:#fff3d6;--danger:#b3261e}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:5;background:var(--accent);color:#fff;padding:12px 16px 0}
+header h1{margin:0;font-size:19px;font-weight:700;letter-spacing:.2px}
+header h1 small{font-weight:400;opacity:.8;font-size:12px;margin-left:6px}
+.tabs{display:flex;margin-top:10px}
+.tabs button{flex:1;background:none;border:0;color:#cfe3e5;font:600 14px system-ui,sans-serif;padding:11px 2px 12px;white-space:nowrap;border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:#fff;border-bottom-color:#fff}
+.tabs .count{display:inline-block;min-width:20px;padding:1px 6px;margin-left:4px;border-radius:11px;background:#ffffff2e;font-size:13px}
+main{padding:14px 12px 90px;max-width:720px;margin:0 auto}
+button{font:inherit;cursor:pointer}
+.btn{border:0;border-radius:10px;padding:12px 14px;font-weight:600;font-size:15px;background:var(--accent);color:#fff}
+.btn.sec{background:var(--card);color:var(--accent);border:1px solid var(--border)}
+.btn.block{width:100%}
+.btn:disabled{opacity:.45}
+.toolbar{display:flex;gap:8px;margin-bottom:12px}
+.toolbar .btn{flex:1}.toolbar .btn:first-child{flex:2}
+.search{width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;font:inherit;background:var(--card);margin-bottom:12px}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px}
+.panel h2{margin:0 0 6px;font-size:16px}
+.panel p{margin:0 0 10px;color:var(--muted);font-size:13px}
+textarea{width:100%;min-height:150px;padding:10px;border:1px solid var(--border);border-radius:10px;font:14px/1.35 system-ui,sans-serif;resize:vertical}
+.panel .row{display:flex;gap:8px;margin-top:10px}.panel .row .btn{flex:1}
+details.boat{background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:12px;overflow:hidden}
+details.boat>summary{list-style:none;padding:13px 14px;font-weight:700;display:flex;align-items:center;gap:8px}
+details.boat>summary::-webkit-details-marker{display:none}
+details.boat>summary::before{content:'▸';color:var(--accent);font-size:14px;transition:transform .15s}
+details.boat[open]>summary::before{transform:rotate(90deg)}
+details.boat>summary .n{margin-left:auto;font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:10px;padding:2px 9px}
+.asset{padding:4px 14px 6px;border-top:1px solid var(--border)}
+.asset h3{margin:8px 0 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.item{padding:10px 0;border-top:1px dashed var(--border);transition:opacity .25s,transform .25s}
+.asset h3+.item{border-top:0}
+.item.saindo{opacity:0;transform:translateX(40px)}
+.item-top{display:flex;gap:8px;align-items:flex-start}
+.item-name{font-weight:600;flex:1}
+.item-svc{display:block;font-size:13px;color:var(--muted);font-weight:400}
+.item-meta{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.aviso{display:block;margin-top:5px;font-size:12px;background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:4px 7px}
+.remove{background:none;border:0;color:var(--muted);font-size:18px;line-height:1;padding:2px 6px}
+.acts{display:flex;gap:8px;margin-top:8px}
+.acts button{flex:1;border-radius:10px;padding:11px 6px;font-weight:700;font-size:15px;border:1px solid}
+.b-insp{background:var(--insp-soft);color:var(--insp);border-color:#c5d7ee}
+.b-troca{background:var(--troca-soft);color:var(--troca);border-color:#c3e2cd}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;margin-right:6px}
+.tag.INSPECAO{background:var(--insp-soft);color:var(--insp)}.tag.TROCA,.tag.FEITO{background:var(--troca-soft);color:var(--troca)}
+.done-row{display:flex;gap:8px;align-items:center}
+.done-row .undo{margin-left:auto;background:none;border:1px solid var(--border);border-radius:8px;color:var(--accent);font-size:13px;padding:6px 9px;white-space:nowrap}
+.sent{font-size:11px;color:var(--troca);font-weight:600}
+.empty{text-align:center;color:var(--muted);padding:40px 16px}
+.empty b{display:block;color:var(--text);font-size:17px;margin-bottom:6px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1d2a2e;color:#fff;padding:12px 14px;border-radius:12px;display:flex;gap:14px;align-items:center;max-width:calc(100% - 24px);box-shadow:0 6px 20px #0004;z-index:20;font-size:14px}
+.toast button{background:none;border:0;color:#8fd3db;font-weight:700;font-size:14px;padding:0}
+.toast[hidden]{display:none}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 0 0}
+footer button{background:none;border:0;color:var(--danger);font-size:12px;text-decoration:underline;padding:6px}
+dialog{border:0;border-radius:14px;padding:18px;max-width:340px;width:calc(100% - 32px)}
+dialog::backdrop{background:#0006}
+dialog p{margin:0 0 14px}
+dialog .row{display:flex;gap:8px}.dialog .row .btn,dialog .row .btn{flex:1}
+/* 1.7 Demandas com etapas */
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs button{font-size:12.5px;padding:11px 3px 12px;letter-spacing:-.1px}.tabs .count{font-size:11px;padding:1px 4px;margin-left:2px;min-width:16px}
+@media (max-width:420px){header{padding:12px 10px 0}header h1 small{display:none}}
+.dem-info{padding:0 14px 8px;font-size:13px;color:var(--muted)}
+.dem-info p{margin:4px 0 0;color:var(--text)}
+.etapa{display:flex;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--border)}
+.etapa .et-nome{flex:1;font-weight:600}
+.etapa .et-meta{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:2px}
+.etapa.grupo{background:var(--accent-soft);font-size:13px;color:var(--accent);padding:7px 14px}
+.etapa.grupo .et-nome{font-weight:700}
+.etapa.ja .et-nome{color:var(--muted);font-weight:400}
+.etapa.marcada{background:var(--troca-soft)}
+.et-btn{border-radius:10px;padding:9px 10px;font-weight:700;font-size:14px;border:1px solid #c3e2cd;background:var(--troca-soft);color:var(--troca);white-space:nowrap}
+.et-btn.des{background:var(--card);color:var(--muted);border-color:var(--border);font-weight:600}
+/* 1.5 Leituras */
+.med{padding:11px 14px;border-top:1px solid var(--border)}
+.med-top{display:flex;gap:8px;align-items:flex-start}
+.med-name{font-weight:700;flex:1}
+.med-info{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+.med-input{display:flex;gap:8px;align-items:center;margin-top:8px}
+.med-input input{flex:1;min-width:0;padding:11px 12px;font-size:19px;border:1px solid var(--border);border-radius:10px;background:#fff}
+.med-input .u{font-weight:600;color:var(--muted);min-width:24px}
+.med.ok .med-input input{border-color:#9fd0b2;background:var(--troca-soft)}
+.med .feito{display:block;font-size:12px;color:var(--troca);font-weight:600;margin-top:4px}
+.resumo{font-size:13px;color:var(--muted);margin:0 0 10px}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Campo Corsair">
+</head>
+<body>
+<header>
+  <h1>Campo Corsair <small>Insp/Exec, Troca, Leituras e Demandas</small></h1>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-pend" aria-selected="true">Pendentes<span class="count" id="c-pend">0</span></button>
+    <button role="tab" id="tab-conc" aria-selected="false">Concluídos<span class="count" id="c-conc">0</span></button>
+    <button role="tab" id="tab-leit" aria-selected="false">Leituras<span class="count" id="c-leit">0</span></button>
+    <button role="tab" id="tab-dem" aria-selected="false">Demandas<span class="count" id="c-dem">0</span></button>
+  </div>
+</header>
+<main id="main"></main>
+<div class="toast" id="toast" hidden><span id="toast-msg"></span><button id="toast-btn" hidden>Desfazer</button></div>
+<dialog id="dlg-leitura"><h3 id="lt-titulo" style="margin:0 0 2px;font-size:16px"></h3><p id="lt-sub" style="margin:0 0 12px;color:var(--muted);font-size:13px"></p><label style="display:block;font-weight:600;font-size:14px"><span id="lt-unid">Horímetro (h)</span><input id="lt-valor" type="text" inputmode="decimal" autocomplete="off" style="display:block;width:100%;margin-top:6px;padding:12px;font-size:20px;border:1px solid var(--border);border-radius:10px"></label><p id="lt-info" style="margin:8px 0 4px;color:var(--muted);font-size:12px"></p><p id="lt-erro" style="margin:0 0 10px;color:var(--danger);font-size:13px"></p><p style="margin:0 0 12px;color:var(--muted);font-size:12px">Deixe em branco se não tiver a leitura.</p><div class="row"><button class="btn sec" id="lt-cancelar">Cancelar</button><button class="btn" id="lt-ok">Confirmar</button></div></dialog>
+<dialog id="dlg"><p id="dlg-msg"></p><div class="row"><button class="btn sec" id="dlg-no">Cancelar</button><button class="btn" id="dlg-yes">Confirmar</button></div></dialog>
+<script>
+'use strict';
+const VERSAO='9';
+const CHAVE='corsair-campo-v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+const acaoNome={INSPECAO:'Insp/Exec',TROCA:'Troca',FEITO:'Feito'},acaoIcone={INSPECAO:'🔍',TROCA:'🔄',FEITO:'✅'};
+const dia=iso=>{const d=new Date(iso);return d.toLocaleDateString('pt-BR');};
+const diaHora=iso=>{const d=new Date(iso);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});};
+
+// ---------- dados (ficam só neste aparelho) ----------
+let dados={pendentes:[],concluidos:[],registro:{},seq:1,leituras:{},medidores:[],demandas:[]};
+try{const s=JSON.parse(localStorage.getItem(CHAVE)||'null');if(s&&Array.isArray(s.pendentes))dados=Object.assign(dados,s);}catch(e){}
+if(!dados.leituras||typeof dados.leituras!=='object')dados.leituras={};
+if(!Array.isArray(dados.medidores))dados.medidores=[];
+if(!Array.isArray(dados.demandas))dados.demandas=[];
+// Não deixa os dados crescerem: o registro de itens já marcados (usado no aviso "Já marcado em...") guarda só os últimos 90 dias
+(function limpar(){const limite=Date.now()-90*86400000;for(const k of Object.keys(dados.registro||{}))if(!(Date.parse(dados.registro[k].em)>limite))delete dados.registro[k];const l30=Date.now()-30*86400000;for(const k of Object.keys(dados.leituras))if(!(Date.parse(dados.leituras[k].em)>l30))delete dados.leituras[k];})();
+function salvar(){try{localStorage.setItem(CHAVE,JSON.stringify(dados));}catch(e){aviso('Não foi possível salvar neste aparelho.');}}
+const chave=i=>norm(i.barco)+'|'+norm(i.ativo)+'|'+norm(i.item);
+
+// ---------- leitura da lista do Corsair ----------
+// Formato: 🚤 *EMBARCAÇÃO* · N itens / *Ativo* / ▫️ Item · Serviço: X / [ ] Revisado [ ] Trocado
+function lerLista(texto){
+  const itens=[];let barco='',ativo='',demanda=false,leitura=null;
+  for(let linha of String(texto||'').replace(/\r/g,'').split('\n')){
+    linha=linha.replace(/^\[[^\]]{4,40}\]\s*[^:]{1,60}:\s*/,'').trim(); // prefixo "[13/11 10:15] Fulano:" ao copiar várias mensagens
+    if(!linha)continue;
+    let m;
+    if((m=linha.match(/^🚤\s*\*([^*]+)\*/))){barco=m[1].trim();ativo='';demanda=false;leitura=null;continue;}
+    // 1.3: "Leitura atual: 2.048 h" (embaixo do ativo) e "· ref P140" (no fim da linha [ ] Revisado [ ] Trocado)
+    if((m=linha.match(/^Leitura atual:\s*([\d.,]+)\s*(h|km)\b/i))){leitura={valor:numeroBr(m[1]),unidade:m[2].toLowerCase()};continue;}
+    if((m=linha.match(/\bref\s+([PW]\d+)\s*$/))&&itens.length&&/\[\s?\]/.test(linha)){const u=itens[itens.length-1];if(!u.ref){u.ref=m[1];if(leitura&&u.ativo===ativo){u.leitura=leitura.valor;u.unidade=leitura.unidade;}}continue;}
+    if(/^📌/.test(linha)){demanda=true;barco='';ativo='';continue;}
+    if(/^📋|^━|^✅|^Marque\b|^\[ \]/.test(linha)||/\[\s?\]\s*Revisado/i.test(linha))continue;
+    if((m=linha.match(/^\*([^*]+)\*\s*$/))){if(demanda){barco=m[1].trim();ativo='Demandas';}else ativo=m[1].trim();leitura=null;continue;}
+    if((m=linha.match(/^▪️?\s*(.+)$/))&&demanda&&barco){
+      const partes=m[1].split(/\s+·\s+Equipe:\s+/);
+      itens.push({barco,ativo:'Demandas',item:partes[0].trim(),servico:'',equipe:(partes[1]||'').trim(),tipo:'DEMANDA'});continue;
+    }
+    if((m=linha.match(/^▫\uFE0F?\s*(.+)$/))&&barco){
+      const partes=m[1].split(/\s+·\s+Serviço:\s+/);
+      itens.push({barco,ativo:ativo||'Outros serviços',item:partes[0].trim(),servico:(partes[1]||'').trim()});
+    }
+  }
+  return itens;
+}
+function adicionarLista(texto){
+  const lidos=lerLista(texto);
+  if(!lidos.length)return {erro:'Nenhum item encontrado. Copie a mensagem inteira da lista enviada pelo Corsair (a que começa com "PROGRAMAÇÃO DE SERVIÇOS").'};
+  const agora=new Date().toISOString(),pend=new Set(dados.pendentes.map(chave)),vistos=new Set();let novos=0,jaPend=0,jaFeitos=0;
+  for(const i of lidos){
+    const k=chave(i);if(vistos.has(k))continue;vistos.add(k);
+    if(pend.has(k)){jaPend++;const ja=dados.pendentes.find(x=>chave(x)===k);if(ja&&i.ref){ja.ref=i.ref;ja.leitura=i.leitura;ja.unidade=i.unidade;}continue;}
+    const feito=dados.registro[k];
+    const novo={id:dados.seq++,barco:i.barco,ativo:i.ativo,item:i.item,servico:i.servico,recebido:agora};
+    if(i.ref){novo.ref=i.ref;if(i.unidade){novo.leitura=i.leitura;novo.unidade=i.unidade;}}
+    if(i.tipo){novo.tipo=i.tipo;novo.equipe=i.equipe;}
+    if(feito){novo.jaFeito=feito;jaFeitos++;}
+    dados.pendentes.push(novo);novos++;
+  }
+  salvar();return {novos,jaPend,jaFeitos};
+}
+
+// ---------- 1.5 (25/11/2026): lista de leituras dos medidores ----------
+// Formato: 📏 *LEITURAS DOS MEDIDORES* / ⚓ *EMBARCAÇÃO* / ⏱️ *Ativo* · ref A12 / Última: 2.048 h em 16/11/2026 / Vinculados: ... / Leitura nova: ____ h
+function lerLeituras(texto){
+  const lidos=[];let barco='';
+  for(let linha of String(texto||'').replace(/\r/g,'').split('\n')){
+    linha=linha.replace(/^\[[^\]]{4,40}\]\s*[^:]{1,60}:\s*/,'').trim();if(!linha)continue;let m;
+    if((m=linha.match(/^⚓️?\s*\*([^*]+)\*/))){barco=m[1].trim();continue;}
+    if((m=linha.match(/^⏱️?\s*\*([^*]+)\*\s*·\s*ref\s+(A\d+)/))&&barco){lidos.push({ref:m[2],barco,ativo:m[1].trim(),unidade:'h',ultima:null,ultimaData:'',vinculados:''});continue;}
+    const u=lidos[lidos.length-1];if(!u)continue;
+    if((m=linha.match(/^Última:\s*([\d.,]+)\s*(h|km)\b(?:\s*em\s*(\d{2}\/\d{2}\/\d{4}))?/i))){u.ultima=numeroBr(m[1]);u.unidade=m[2].toLowerCase();u.ultimaData=m[3]||'';continue;}
+    if((m=linha.match(/^(?:Vinculados|Leva junto):\s*(.+)$/i))){u.vinculados=m[1].trim();continue;}
+    if((m=linha.match(/^Leitura nova:.*\b(h|km)\s*$/i))){u.unidade=m[1].toLowerCase();continue;}
+  }
+  return lidos;
+}
+function adicionarLeituras(lidos){
+  const agora=new Date().toISOString();let novos=0,atualizados=0;
+  for(const l of lidos){
+    const ja=dados.medidores.find(x=>x.ref===l.ref);
+    if(ja){Object.assign(ja,{barco:l.barco,ativo:l.ativo,unidade:l.unidade,ultima:l.ultima,ultimaData:l.ultimaData,vinculados:l.vinculados,recebido:agora});atualizados++;}
+    else{dados.medidores.push(Object.assign({id:dados.seq++,recebido:agora,valor:null,em:null},l));novos++;}
+  }
+  salvar();return {novos,atualizados};
+}
+function anotarLeitura(id,texto){
+  const m=dados.medidores.find(x=>x.id===id);if(!m)return {};
+  const t=String(texto||'').trim();
+  if(!t){m.valor=null;m.em=null;salvar();return {m};}
+  const v=numeroBr(t);if(!(v>=0))return {m,erro:'Digite só números.'};
+  m.valor=v;m.em=new Date().toISOString();dados.leituras[norm(m.barco)+'|'+norm(m.ativo)]={valor:v,em:m.em};salvar();return {m};
+}
+// 1.6 (01/12/2026): cada retorno leva um código curto ("envio K7Q2"); o Corsair avisa se a mesma mensagem for colada de novo.
+function codigoEnvio(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';const r=new Uint32Array(4);(window.crypto||{getRandomValues:x=>x.map(()=>Math.random()*4e9)}).getRandomValues(r);for(const n of r)c+=a[n%a.length];return c;}
+// Leitura alta demais: o aumento em horas não pode passar das horas do calendário desde a última leitura.
+function maximoPossivel(m){if(m.ultima==null||m.unidade!=='h'||!m.ultimaData)return null;const p=m.ultimaData.split('/');const desde=new Date(Number(p[2]),Number(p[1])-1,Number(p[0]));const horas=Math.ceil((Date.now()-desde.getTime())/3600000);return horas>0?m.ultima+horas:null;}
+function mensagemLeituras(lista){
+  const linha='━━━━━━━━━━━━━━━━━━',grupos=new Map();
+  for(const m of lista){if(!grupos.has(m.barco))grupos.set(m.barco,[]);grupos.get(m.barco).push(m);}
+  const blocos=[...grupos].map(([barco,ms])=>'⚓ *'+barco+'*\n'+ms.map(m=>'⏱️ '+m.ativo+' · '+fmtNum(m.valor)+' '+m.unidade+' · '+diaHora(m.em)+' · ref '+m.ref).join('\n'));
+  return ['📏 *LEITURAS* · '+dia(new Date().toISOString())+' · envio '+codigoEnvio(),linha,blocos.join('\n\n'),linha,'Total: '+lista.length+(lista.length===1?' leitura':' leituras')].join('\n');
+}
+function enviarLeituras(){
+  const lista=dados.medidores.filter(m=>m.valor!=null);if(!lista.length)return;
+  const texto=mensagemLeituras(lista);
+  if(window.AndroidApp&&AndroidApp.enviarTexto)AndroidApp.enviarTexto(texto);
+  else window.open('https://wa.me/?text='+encodeURIComponent(texto),'_blank');
+  // como os Concluídos: os medidores enviados saem da lista; "Desfazer" (30 s) devolve
+  const ids=new Set(lista.map(m=>m.id));dados.medidores=dados.medidores.filter(m=>!ids.has(m.id));salvar();ultimo={tipo:'leituras',itens:lista};render();
+  toast(lista.length+(lista.length===1?' leitura enviada':' leituras enviadas')+'. Saíram da lista.',true);clearTimeout(toastTimer);toastTimer=setTimeout(esconderToast,30000);
+}
+async function copiarLeituras(){
+  const texto=mensagemLeituras(dados.medidores.filter(m=>m.valor!=null));
+  try{if(window.AndroidApp&&AndroidApp.copiar){AndroidApp.copiar(texto);}else await navigator.clipboard.writeText(texto);toast('Mensagem copiada');}
+  catch(e){toast('Não foi possível copiar');}
+}
+async function removerMedidor(id){
+  const m=dados.medidores.find(x=>x.id===id);if(!m)return;
+  if(!await confirmar('Tirar "'+m.ativo+'" ('+m.barco+') da lista de leituras?'))return;
+  dados.medidores=dados.medidores.filter(x=>x.id!==id);salvar();ultimo={tipo:'remover-medidor',item:m};render();toast('Medidor retirado da lista',true);
+}
+function textoColadoTipo(t){return lerLeituras(t).length?'leituras':lerDemandas(t).length?'demandas':'lista';}
+
+// ---------- 1.7 (01/12/2026): demandas com etapas ----------
+// Formato (Corsair > Demandas > abrir demanda > Enviar para o Campo):
+// 📋 *DEMANDA* · ref D68 · 01/12/2026 / 🛥️ *Barco* · Setor: X / *Título* / descrição / Previsão: dd/mm/aaaa / ━━━ /
+// Etapas: 2 de 7 concluídas / ✅|⏳|⬜ Etapa · ref E69 / 📂 Etapa com subetapas (1/2) (subetapas com 3 espaços) / ━━━
+function lerDemandas(texto){
+  const lista=[];let d=null,corpo=false;
+  for(let bruta of String(texto||'').replace(/\r/g,'').split('\n')){
+    bruta=bruta.replace(/^\[[^\]]{4,40}\]\s*[^:]{1,60}:\s*/,'');const linha=bruta.trim();if(!linha)continue;let m;
+    const nivel=Math.min(4,Math.floor((bruta.match(/^[ \u00a0]*/)[0].length)/3));
+    if((m=linha.match(/^📋\s*\*DEMANDA\*\s*·\s*ref\s+(D\d+)/i))){d={ref:m[1].toUpperCase(),barco:'Geral',setor:'',titulo:'',desc:'',previsao:'',etapas:[]};lista.push(d);corpo=false;continue;}
+    if(!d)continue;
+    if(/^━/.test(linha)){corpo=!corpo;continue;}
+    if(!corpo){
+      if((m=linha.match(/^🛥️?\s*\*([^*]+)\*(?:\s*·\s*Setor:\s*(.+))?$/))){d.barco=m[1].trim();d.setor=(m[2]||'').trim();continue;}
+      if(!d.titulo&&(m=linha.match(/^\*([^*]+)\*$/))){d.titulo=m[1].trim();continue;}
+      if((m=linha.match(/^Previsão:\s*(\d{2}\/\d{2}\/\d{4})/i))){d.previsao=m[1];continue;}
+      if(/^Marque\b/i.test(linha))continue;
+      d.desc=d.desc?d.desc+' '+linha:linha;continue;
+    }
+    if((m=linha.match(/^(✅|⏳|⬜)\uFE0F?\s*(.+?)\s*·\s*ref\s+([ED]\d+)\s*$/))){d.etapas.push({ref:m[3].toUpperCase(),titulo:m[2].trim(),nivel,estado:m[1]==='✅'?'CONCLUIDA':m[1]==='⏳'?'ANDAMENTO':'PENDENTE'});continue;}
+    if((m=linha.match(/^📂\s*(.+?)\s*\(\d+\/\d+\)\s*$/))){d.etapas.push({ref:'',titulo:m[1].trim(),nivel,grupo:true});continue;}
+  }
+  return lista.filter(x=>x.etapas.length);
+}
+function adicionarDemandas(lidas){
+  const agora=new Date().toISOString();let novas=0,atualizadas=0;
+  for(const l of lidas){
+    const ja=dados.demandas.find(x=>x.ref===l.ref),antigas=new Map((ja?ja.etapas:[]).filter(e=>e.ref).map(e=>[e.ref,e]));
+    // mantém o que foi marcado aqui e ainda não enviado; o que o Corsair já concluiu fica concluído
+    const etapas=l.etapas.map(e=>{const a=antigas.get(e.ref);return Object.assign({},e,a&&e.estado!=='CONCLUIDA'?{feito:a.feito||null,enviado:a.enviado||null}:{feito:null,enviado:null});});
+    if(ja){Object.assign(ja,{barco:l.barco,setor:l.setor,titulo:l.titulo,desc:l.desc,previsao:l.previsao,etapas,recebido:agora});atualizadas++;}
+    else{dados.demandas.push(Object.assign({id:dados.seq++,recebido:agora},l,{etapas}));novas++;}
+  }
+  salvar();return {novas,atualizadas};
+}
+const etapasFinais=d=>d.etapas.filter(e=>!e.grupo);
+const etapaAberta=e=>!e.grupo&&e.estado!=='CONCLUIDA'&&!e.enviado;
+function pendentesDemanda(d){return etapasFinais(d).filter(e=>etapaAberta(e)&&!e.feito).length;}
+function marcadasParaEnviar(){return dados.demandas.flatMap(d=>d.etapas.filter(e=>!e.grupo&&e.feito&&!e.enviado).map(e=>({d,e})));}
+function marcarEtapa(id,ref,feito){const d=dados.demandas.find(x=>x.id===id),e=d&&d.etapas.find(x=>x.ref===ref);if(!e||!etapaAberta(e))return;e.feito=feito?new Date().toISOString():null;salvar();render();if(feito)toast('✅ '+e.titulo+' · marcada como feita');}
+function mensagemDemandas(itens){
+  const linha='━━━━━━━━━━━━━━━━━━',grupos=new Map();
+  for(const x of itens){if(!grupos.has(x.d.id))grupos.set(x.d.id,{d:x.d,es:[]});grupos.get(x.d.id).es.push(x.e);}
+  const blocos=[...grupos.values()].map(g=>'📋 *'+g.d.titulo+'* · ref '+g.d.ref+'\n🛥️ '+g.d.barco+'\n'+g.es.sort((a,b)=>a.feito.localeCompare(b.feito)).map(e=>'✅ '+e.titulo+' · '+diaHora(e.feito)+' · ref '+e.ref).join('\n'));
+  return ['📋 *ETAPAS FEITAS* · '+dia(new Date().toISOString())+' · envio '+codigoEnvio(),linha,blocos.join('\n\n'),linha,'Total: '+itens.length+(itens.length===1?' etapa':' etapas')].join('\n');
+}
+function enviarDemandas(){
+  const itens=marcadasParaEnviar();if(!itens.length)return;
+  const texto=mensagemDemandas(itens),antes=JSON.parse(JSON.stringify(dados.demandas));
+  if(window.AndroidApp&&AndroidApp.enviarTexto)AndroidApp.enviarTexto(texto);
+  else window.open('https://wa.me/?text='+encodeURIComponent(texto),'_blank');
+  const agora=new Date().toISOString();for(const x of itens)x.e.enviado=agora;
+  // demandas sem nada mais a fazer saem da lista
+  const fora=dados.demandas.filter(d=>!etapasFinais(d).some(etapaAberta)).length;
+  dados.demandas=dados.demandas.filter(d=>etapasFinais(d).some(etapaAberta));salvar();ultimo={tipo:'demandas',antes};render();
+  toast(itens.length+(itens.length===1?' etapa enviada':' etapas enviadas')+(fora?' · '+fora+(fora===1?' demanda terminada saiu':' demandas terminadas saíram'):''),true);clearTimeout(toastTimer);toastTimer=setTimeout(esconderToast,30000);
+}
+async function copiarDemandas(){
+  const texto=mensagemDemandas(marcadasParaEnviar());
+  try{if(window.AndroidApp&&AndroidApp.copiar){AndroidApp.copiar(texto);}else await navigator.clipboard.writeText(texto);toast('Mensagem copiada');}
+  catch(e){toast('Não foi possível copiar');}
+}
+async function removerDemanda(id){
+  const d=dados.demandas.find(x=>x.id===id);if(!d)return;
+  if(!await confirmar('Tirar a demanda "'+d.titulo+'" da lista?'+(marcadasParaEnviar().some(x=>x.d.id===id)?' Ela tem etapas marcadas que ainda não foram enviadas.':'')))return;
+  const antes=JSON.parse(JSON.stringify(dados.demandas));dados.demandas=dados.demandas.filter(x=>x.id!==id);salvar();ultimo={tipo:'demandas',antes};render();toast('Demanda retirada da lista',true);
+}
+
+// ---------- ações ----------
+let ultimo=null;
+async function marcar(id,acao,el){
+  const i=dados.pendentes.find(x=>x.id===id);if(!i)return;
+  let horimetro=null;
+  if(acao!=='FEITO'&&i.ref&&i.unidade){const r=await pedirLeitura(i,acao);if(r===false)return;horimetro=r;}
+  const feito=Object.assign({},i,{acao,em:new Date().toISOString(),enviado:false});delete feito.jaFeito;
+  if(horimetro!=null){feito.horimetro=horimetro;dados.leituras[norm(i.barco)+'|'+norm(i.ativo)]={valor:horimetro,em:feito.em};}
+  const anterior=dados.registro[chave(i)];
+  dados.pendentes=dados.pendentes.filter(x=>x.id!==id);dados.concluidos.push(feito);dados.registro[chave(i)]={acao,em:feito.em};salvar();
+  ultimo={tipo:'marcar',item:i,feito,anterior};
+  const fim=()=>{render();toast(acaoNome[acao]+' · '+i.item+' → Concluídos',true);};
+  if(el){el.classList.add('saindo');setTimeout(fim,230);}else fim();
+}
+function desfazerMarcacao(feitoId){
+  const f=dados.concluidos.find(x=>x.id===feitoId);if(!f)return;
+  dados.concluidos=dados.concluidos.filter(x=>x.id!==feitoId);
+  const volta={id:f.id,barco:f.barco,ativo:f.ativo,item:f.item,servico:f.servico,recebido:f.recebido};
+  if(f.ref){volta.ref=f.ref;if(f.unidade){volta.leitura=f.leitura;volta.unidade=f.unidade;}}
+  if(f.tipo){volta.tipo=f.tipo;volta.equipe=f.equipe;}
+  if(!dados.pendentes.some(x=>chave(x)===chave(f)))dados.pendentes.push(volta);
+  const k=chave(f),outro=dados.concluidos.filter(x=>chave(x)===k).pop();
+  if(outro)dados.registro[k]={acao:outro.acao,em:outro.em};else delete dados.registro[k];
+  salvar();render();
+}
+function desfazerUltimo(){
+  if(!ultimo)return;
+  if(ultimo.tipo==='marcar'){
+    dados.concluidos=dados.concluidos.filter(x=>x.id!==ultimo.feito.id);dados.pendentes.push(ultimo.item);
+    const k=chave(ultimo.item);if(ultimo.anterior)dados.registro[k]=ultimo.anterior;else delete dados.registro[k];
+  }else if(ultimo.tipo==='remover'){dados.pendentes.push(ultimo.item);}
+  else if(ultimo.tipo==='limpar'){dados.concluidos.push(...ultimo.itens);}
+  else if(ultimo.tipo==='leituras'){dados.medidores.push(...ultimo.itens);dados.medidores.sort((x,y)=>x.id-y.id);}
+  else if(ultimo.tipo==='demandas'){dados.demandas=ultimo.antes;}
+  else if(ultimo.tipo==='remover-medidor'){dados.medidores.push(ultimo.item);dados.medidores.sort((x,y)=>x.id-y.id);}
+  ultimo=null;salvar();render();esconderToast();
+}
+async function remover(id){
+  const i=dados.pendentes.find(x=>x.id===id);if(!i)return;
+  if(!await confirmar('Tirar "'+i.item+'" ('+i.ativo+') das pendências sem marcar Inspeção ou Troca?'))return;
+  dados.pendentes=dados.pendentes.filter(x=>x.id!==id);salvar();ultimo={tipo:'remover',item:i};render();toast('Item retirado da lista',true);
+}
+
+// ---------- mensagem de concluídos ----------
+function mensagem(lista){
+  const linha='━━━━━━━━━━━━━━━━━━',grupos=new Map();
+  for(const f of [...lista].sort((a,b)=>a.em.localeCompare(b.em))){
+    if(!grupos.has(f.barco))grupos.set(f.barco,new Map());const g=grupos.get(f.barco);if(!g.has(f.ativo))g.set(f.ativo,[]);g.get(f.ativo).push(f);
+  }
+  const insp=lista.filter(f=>f.acao==='INSPECAO').length,troca=lista.filter(f=>f.acao==='TROCA').length,feitas=lista.filter(f=>f.acao==='FEITO').length;
+  const blocos=[...grupos].map(([barco,ativos])=>'🚤 *'+barco+'*\n'+[...ativos].map(([ativo,fs])=>'*'+ativo+'*\n'+fs.map(f=>acaoIcone[f.acao]+' '+acaoNome[f.acao]+' · '+f.item+' · '+diaHora(f.em)+(f.horimetro!=null?' · '+fmtNum(f.horimetro)+' '+(f.unidade||'h'):'')+(f.ref?' · ref '+f.ref:'')).join('\n')).join('\n\n'));
+  return ['✅ *CONCLUÍDOS* · '+dia(new Date().toISOString()),linha,blocos.join('\n\n'+linha+'\n'),linha,'Total: '+lista.length+(lista.length===1?' item':' itens')+' ('+[insp?insp+' insp/exec':'',troca?troca+(troca===1?' troca':' trocas'):'',feitas?feitas+(feitas===1?' demanda feita':' demandas feitas'):''].filter(Boolean).join(', ')+')'].join('\n');
+}
+async function enviar(){
+  const lista=dados.concluidos;if(!lista.length)return;
+  const texto=mensagem(lista);
+  if(window.AndroidApp&&AndroidApp.enviarTexto)AndroidApp.enviarTexto(texto);
+  else window.open('https://wa.me/?text='+encodeURIComponent(texto),'_blank');
+  // 1.4 (24/11/2026): ao enviar pelo WhatsApp, a aba Concluídos fica limpa na hora. "Desfazer" devolve os itens se o envio não foi feito.
+  const enviados=lista.map(f=>Object.assign({},f,{enviado:true}));dados.concluidos=[];salvar();ultimo={tipo:'limpar',itens:enviados};render();
+  toast(enviados.length+(enviados.length===1?' item enviado':' itens enviados')+'. Concluídos limpos.',true);clearTimeout(toastTimer);toastTimer=setTimeout(esconderToast,30000);
+}
+async function copiarMensagem(){
+  const texto=mensagem(dados.concluidos);
+  try{if(window.AndroidApp&&AndroidApp.copiar){AndroidApp.copiar(texto);}else await navigator.clipboard.writeText(texto);toast('Mensagem copiada');}
+  catch(e){toast('Não foi possível copiar');}
+}
+
+// ---------- tela ----------
+let aba='pend',filtro='',colando=false,textoColado='';
+const abertos=new Set(JSON.parse(sessionStorage.getItem('campo-abertos')||'[]'));
+function agrupar(lista){const g=new Map();for(const i of lista){if(!g.has(i.barco))g.set(i.barco,new Map());const a=g.get(i.barco);if(!a.has(i.ativo))a.set(i.ativo,[]);a.get(i.ativo).push(i);}return g;}
+function render(){
+  $('#c-pend').textContent=dados.pendentes.length;$('#c-conc').textContent=dados.concluidos.length;$('#c-leit').textContent=dados.medidores.length;$('#tab-leit').setAttribute('aria-selected',aba==='leit');$('#c-dem').textContent=dados.demandas.length;$('#tab-dem').setAttribute('aria-selected',aba==='dem');
+  $('#tab-pend').setAttribute('aria-selected',aba==='pend');$('#tab-conc').setAttribute('aria-selected',aba==='conc');
+  $('#main').innerHTML=aba==='pend'?telaPendentes():aba==='leit'?telaLeituras():aba==='dem'?telaDemandas():telaConcluidos();
+  ligar();
+}
+function telaPendentes(){
+  let h='<div class="toolbar"><button class="btn" id="abrir-colar">📥 Colar lista do WhatsApp</button></div>'+painelColar();
+  const termo=norm(filtro),lista=dados.pendentes.filter(i=>!termo||norm(i.barco+' '+i.ativo+' '+i.item+' '+i.servico).includes(termo));
+  if(dados.pendentes.length>6)h+='<input class="search" id="busca" type="search" placeholder="🔎 Procurar embarcação, ativo ou item" value="'+esc(filtro)+'">';
+  if(!dados.pendentes.length)return h+(colando?'':'<div class="empty"><b>Nenhuma pendência</b>Quando receber a lista do Corsair no WhatsApp, toque em "Colar lista do WhatsApp".</div>')+rodape();
+  if(!lista.length)return h+'<div class="empty">Nada encontrado para "'+esc(filtro)+'".</div>'+rodape();
+  for(const [barco,ativos] of agrupar(lista)){
+    const n=[...ativos.values()].reduce((t,r)=>t+r.length,0),aberto=termo||abertos.has(barco)||agrupar(dados.pendentes).size===1;
+    h+='<details class="boat" data-barco="'+esc(barco)+'"'+(aberto?' open':'')+'><summary>🚤 '+esc(barco)+'<span class="n">'+n+'</span></summary>';
+    for(const [ativo,itens] of ativos){
+      h+='<div class="asset"><h3>'+esc(ativo)+'</h3>'+itens.map(i=>'<div class="item" data-id="'+i.id+'"><div class="item-top"><span class="item-name">'+esc(i.item)+(i.tipo==='DEMANDA'?'<span class="item-svc">Demanda'+(i.equipe?' · Equipe: '+esc(i.equipe):'')+'</span>':i.servico&&i.servico!=='A definir'?'<span class="item-svc">Serviço: '+esc(i.servico)+'</span>':'')+'<span class="item-meta">Recebido em '+dia(i.recebido)+(i.unidade&&i.leitura!=null?' · leitura na lista: '+fmtNum(i.leitura)+' '+i.unidade:'')+'</span>'+(i.jaFeito?'<span class="aviso">⚠ Já marcado como '+acaoNome[i.jaFeito.acao]+' em '+diaHora(i.jaFeito.em)+'. Veio de novo na lista.</span>':'')+'</span><button class="remove" data-rem="'+i.id+'" aria-label="Tirar da lista">✕</button></div><div class="acts">'+(i.tipo==='DEMANDA'?'<button class="b-troca" data-marca="FEITO" data-id="'+i.id+'">✅ Feito</button>':'<button class="b-insp" data-marca="INSPECAO" data-id="'+i.id+'">🔍 Insp/Exec</button><button class="b-troca" data-marca="TROCA" data-id="'+i.id+'">🔄 Troca</button>')+'</div></div>').join('')+'</div>';
+    }
+    h+='</details>';
+  }
+  return h+rodape();
+}
+function painelColar(){return colando?'<section class="panel"><h2>Nova lista</h2><p>Copie a mensagem no WhatsApp (toque e segure → Copiar) e cole abaixo. Serve a programação, a lista de leituras e as demandas: o app reconhece qual é. Nada é repetido.</p><textarea id="txt" placeholder="Cole aqui a lista...">'+esc(textoColado)+'</textarea><div class="row"><button class="btn sec" id="colar-auto">📋 Colar</button><button class="btn" id="add">Adicionar à lista</button></div><div class="row"><button class="btn sec" id="fechar-colar">Cancelar</button></div></section>':'';}
+function telaLeituras(){
+  const feitas=dados.medidores.filter(m=>m.valor!=null).length;
+  let h='<div class="toolbar"><button class="btn" id="enviar-leit"'+(feitas?'':' disabled')+'>📤 Enviar '+(feitas?feitas+' ':'')+'pelo WhatsApp</button><button class="btn sec" id="copiar-leit"'+(feitas?'':' disabled')+'>Copiar</button></div><div class="toolbar"><button class="btn sec" id="abrir-colar">📥 Colar lista de leituras</button></div>'+painelColar();
+  if(!dados.medidores.length)return h+(colando?'':'<div class="empty"><b>Nenhum medidor na lista</b>No Corsair, em Leituras e medidores, toque em "Listar" e envie a lista pelo WhatsApp. Depois cole aqui.</div>')+rodape();
+  h+='<p class="resumo" id="resumo-leit">'+resumoLeituras()+'</p>';
+  const grupos=new Map();for(const m of dados.medidores){if(!grupos.has(m.barco))grupos.set(m.barco,[]);grupos.get(m.barco).push(m);}
+  for(const [barco,ms] of grupos){
+    h+='<details class="boat" open><summary>⚓ '+esc(barco)+'<span class="n">'+ms.length+'</span></summary>'+ms.map(m=>'<div class="med'+(m.valor!=null?' ok':'')+'" data-med="'+m.id+'"><div class="med-top"><span class="med-name">'+esc(m.ativo)+'<span class="med-info">Última: '+(m.ultima!=null?fmtNum(m.ultima)+' '+m.unidade+(m.ultimaData?' em '+esc(m.ultimaData):''):'sem leitura')+'</span>'+(m.vinculados?'<span class="med-info">Leva junto: '+esc(m.vinculados)+'</span>':'')+'</span><button class="remove" data-rem-med="'+m.id+'" aria-label="Tirar da lista">✕</button></div><div class="med-input"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="Leitura nova" data-leit="'+m.id+'" value="'+(m.valor!=null?esc(fmtNum(m.valor)):'')+'"><span class="u">'+esc(m.unidade)+'</span></div><span class="med-status">'+statusMedidor(m)+'</span></div>').join('')+'</details>';
+  }
+  return h+rodape();
+}
+function resumoLeituras(){const n=dados.medidores.length,f=dados.medidores.filter(m=>m.valor!=null).length;return f+' de '+n+(n===1?' medidor anotado':' medidores anotados')+'. Deixe em branco o que não leu: ele continua na lista.';}
+function statusMedidor(m){if(m.valor==null)return '';const menor=m.ultima!=null&&m.valor<m.ultima,max=maximoPossivel(m),alta=!menor&&max!=null&&m.valor>max;return (menor?'<span class="aviso">⚠ Menor que a última ('+fmtNum(m.ultima)+' '+esc(m.unidade)+'). Confira antes de enviar.</span>':'')+(alta?'<span class="aviso">⚠ Aumento de '+fmtNum(m.valor-m.ultima)+' h desde '+esc(m.ultimaData)+', mais do que o tempo que passou. Confira antes de enviar.</span>':'')+'<span class="feito">✓ Anotado em '+diaHora(m.em)+'</span>';}
+function telaDemandas(){
+  const n=marcadasParaEnviar().length;
+  let h='<div class="toolbar"><button class="btn" id="enviar-dem"'+(n?'':' disabled')+'>📤 Enviar '+(n?n+' ':'')+'pelo WhatsApp</button><button class="btn sec" id="copiar-dem"'+(n?'':' disabled')+'>Copiar</button></div><div class="toolbar"><button class="btn sec" id="abrir-colar">📥 Colar demanda</button></div>'+painelColar();
+  if(!dados.demandas.length)return h+(colando?'':'<div class="empty"><b>Nenhuma demanda na lista</b>No Corsair, abra a demanda em Demandas, toque em "Enviar para o Campo" e mande pelo WhatsApp. Depois cole aqui.</div>')+rodape();
+  for(const d of dados.demandas){
+    const fins=etapasFinais(d),ja=fins.filter(e=>e.estado==='CONCLUIDA'||e.enviado).length,marc=fins.filter(e=>e.feito&&!e.enviado).length;
+    h+='<details class="boat" open><summary>📋 '+esc(d.titulo)+'<span class="n">'+(ja+marc)+'/'+fins.length+'</span></summary><div class="dem-info">🛥️ '+esc(d.barco)+(d.setor?' · Setor: '+esc(d.setor):'')+(d.previsao?' · Previsão: '+esc(d.previsao):'')+' · <button class="remove" style="font-size:13px;padding:0" data-rem-dem="'+d.id+'">✕ tirar da lista</button>'+(d.desc?'<p>'+esc(d.desc)+'</p>':'')+'</div>';
+    h+=d.etapas.map(e=>{const pad=' style="padding-left:'+(14+e.nivel*18)+'px"';
+      if(e.grupo)return '<div class="etapa grupo"'+pad+'><span class="et-nome">📂 '+esc(e.titulo)+'</span></div>';
+      if(e.estado==='CONCLUIDA')return '<div class="etapa ja"'+pad+'><span class="et-nome"><s>'+esc(e.titulo)+'</s><span class="et-meta">✅ Já concluída no Corsair</span></span></div>';
+      if(e.enviado)return '<div class="etapa ja"'+pad+'><span class="et-nome"><s>'+esc(e.titulo)+'</s><span class="et-meta">✅ Feita em '+diaHora(e.feito)+' · enviada ✓</span></span></div>';
+      if(e.feito)return '<div class="etapa marcada"'+pad+'><span class="et-nome">'+esc(e.titulo)+'<span class="et-meta">✅ Feita em '+diaHora(e.feito)+' · falta enviar</span></span><button class="et-btn des" data-et-des="'+d.id+'|'+esc(e.ref)+'">Desmarcar</button></div>';
+      return '<div class="etapa"'+pad+'><span class="et-nome">'+esc(e.titulo)+(e.estado==='ANDAMENTO'?'<span class="et-meta">⏳ Em andamento no Corsair</span>':'')+'</span><button class="et-btn" data-et-feito="'+d.id+'|'+esc(e.ref)+'">✅ Feito</button></div>';}).join('')+'</details>';
+  }
+  return h+rodape();
+}
+function telaConcluidos(){
+  const lista=[...dados.concluidos].sort((a,b)=>b.em.localeCompare(a.em));
+  let h='<div class="toolbar"><button class="btn" id="enviar"'+(lista.length?'':' disabled')+'>📤 Enviar pelo WhatsApp</button><button class="btn sec" id="copiar"'+(lista.length?'':' disabled')+'>Copiar</button></div>';
+  if(!lista.length)return h+'<div class="empty"><b>Nada concluído ainda</b>Os itens marcados como Inspeção ou Troca aparecem aqui, com a data, para enviar pelo WhatsApp.</div>'+rodape();
+  for(const [barco,ativos] of agrupar(lista)){
+    h+='<details class="boat" open><summary>🚤 '+esc(barco)+'<span class="n">'+[...ativos.values()].reduce((t,r)=>t+r.length,0)+'</span></summary>';
+    for(const [ativo,itens] of ativos)h+='<div class="asset"><h3>'+esc(ativo)+'</h3>'+itens.map(f=>'<div class="item"><div class="done-row"><span><span class="tag '+f.acao+'">'+acaoIcone[f.acao]+' '+acaoNome[f.acao]+'</span><b>'+esc(f.item)+'</b><span class="item-meta">Marcado em '+diaHora(f.em)+(f.horimetro!=null?' · '+fmtNum(f.horimetro)+' '+(f.unidade||'h'):'')+(f.enviado?' · <span class="sent">enviado ✓</span>':'')+'</span></span><button class="undo" data-undo="'+f.id+'">↩ Voltar</button></div></div>').join('')+'</div>';
+    h+='</details>';
+  }
+  return h+rodape();
+}
+function rodape(){return '<footer>Campo Corsair · versão '+VERSAO+' · dados só neste aparelho<br><button id="zerar">Apagar todos os dados do app</button></footer>';}
+function ligar(){
+  $('#abrir-colar')&&($('#abrir-colar').onclick=()=>{colando=!colando;render();if(colando)$('#txt').focus();});
+  $('#fechar-colar')&&($('#fechar-colar').onclick=()=>{colando=false;textoColado='';render();});
+  $('#txt')&&($('#txt').oninput=e=>textoColado=e.target.value);
+  $('#colar-auto')&&($('#colar-auto').onclick=async()=>{let t='';try{t=window.AndroidApp&&AndroidApp.lerColagem?AndroidApp.lerColagem():await navigator.clipboard.readText();}catch(e){}if(t){textoColado=t;$('#txt').value=t;}else toast('Toque e segure no campo e escolha Colar');});
+  $('#add')&&($('#add').onclick=()=>processarTexto($('#txt').value));
+  document.querySelectorAll('[data-leit]').forEach(inp=>{inp.onchange=()=>{const card=inp.closest('.med'),r=anotarLeitura(Number(inp.dataset.leit),inp.value);if(r.erro){toast(r.erro);inp.value=r.m.valor!=null?fmtNum(r.m.valor):'';return;}card.classList.toggle('ok',r.m.valor!=null);card.querySelector('.med-status').innerHTML=statusMedidor(r.m);atualizarContagemLeituras();};
+    inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const todos=[...document.querySelectorAll('[data-leit]')],prox=todos[todos.indexOf(inp)+1];if(prox)prox.focus();else inp.blur();}};});
+  document.querySelectorAll('[data-rem-med]').forEach(b=>b.onclick=()=>removerMedidor(Number(b.dataset.remMed)));
+  $('#enviar-leit')&&($('#enviar-leit').onclick=enviarLeituras);
+  $('#enviar-dem')&&($('#enviar-dem').onclick=enviarDemandas);
+  $('#copiar-dem')&&($('#copiar-dem').onclick=copiarDemandas);
+  document.querySelectorAll('[data-et-feito]').forEach(b=>b.onclick=()=>{const [id,ref]=b.dataset.etFeito.split('|');marcarEtapa(Number(id),ref,true);});
+  document.querySelectorAll('[data-et-des]').forEach(b=>b.onclick=()=>{const [id,ref]=b.dataset.etDes.split('|');marcarEtapa(Number(id),ref,false);});
+  document.querySelectorAll('[data-rem-dem]').forEach(b=>b.onclick=e=>{e.preventDefault();removerDemanda(Number(b.dataset.remDem));});
+  $('#copiar-leit')&&($('#copiar-leit').onclick=copiarLeituras);
+  $('#busca')&&($('#busca').oninput=e=>{filtro=e.target.value;const pos=e.target.selectionStart;render();const b=$('#busca');b.focus();b.setSelectionRange(pos,pos);});
+  document.querySelectorAll('details.boat[data-barco]').forEach(d=>d.ontoggle=()=>{const b=d.dataset.barco;d.open?abertos.add(b):abertos.delete(b);sessionStorage.setItem('campo-abertos',JSON.stringify([...abertos]));});
+  document.querySelectorAll('[data-marca]').forEach(b=>b.onclick=()=>marcar(Number(b.dataset.id),b.dataset.marca,b.closest('.item')));
+  document.querySelectorAll('[data-rem]').forEach(b=>b.onclick=()=>remover(Number(b.dataset.rem)));
+  document.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{desfazerMarcacao(Number(b.dataset.undo));toast('Voltou para Pendentes');});
+  $('#enviar')&&($('#enviar').onclick=enviar);
+  $('#copiar')&&($('#copiar').onclick=copiarMensagem);
+  $('#zerar')&&($('#zerar').onclick=async()=>{if(await confirmar('Apagar TODAS as pendências, concluídos, leituras e demandas deste aparelho? Não dá para desfazer.','Apagar tudo')){dados={pendentes:[],concluidos:[],registro:{},seq:1,leituras:{},medidores:[],demandas:[]};salvar();render();}});
+}
+$('#tab-pend').onclick=()=>{aba='pend';render();};
+$('#tab-conc').onclick=()=>{aba='conc';colando=false;render();};
+$('#tab-leit').onclick=()=>{aba='leit';render();};
+$('#tab-dem').onclick=()=>{aba='dem';render();};
+function atualizarContagemLeituras(){const f=dados.medidores.filter(m=>m.valor!=null).length,b=$('#enviar-leit'),c=$('#copiar-leit'),r=$('#resumo-leit');if(b){b.disabled=!f;b.textContent='📤 Enviar '+(f?f+' ':'')+'pelo WhatsApp';}if(c)c.disabled=!f;if(r)r.textContent=resumoLeituras();}
+
+// Recebe um texto (colado, compartilhado ou vindo de um link) e coloca na aba certa.
+function processarTexto(t){const lidosL=lerLeituras(t),lidasD=lerDemandas(t);
+  if(lidasD.length&&!lidosL.length){const r=adicionarDemandas(lidasD);colando=false;textoColado='';aba='dem';render();toast(r.novas+(r.novas===1?' demanda nova':' demandas novas')+(r.atualizadas?' · '+r.atualizadas+(r.atualizadas===1?' atualizada':' atualizadas'):''));return true;}
+  if(lidosL.length){const r=adicionarLeituras(lidosL);colando=false;textoColado='';aba='leit';render();toast(r.novos+(r.novos===1?' medidor novo':' medidores novos')+(r.atualizados?' · '+r.atualizados+' já estavam na lista':''));return true;}
+  const r=adicionarLista(t);if(r.erro){toast(r.erro);return false;}colando=false;textoColado='';aba='pend';render();toast(r.novos+(r.novos===1?' item novo':' itens novos')+(r.jaPend?' · '+r.jaPend+' já pendentes':'')+(r.jaFeitos?' · '+r.jaFeitos+' já marcados antes':''));return true;}
+
+// ---------- 1.8 (01/12/2026): versão por link ----------
+// O Corsair pode mandar a lista dentro do próprio link: https://.../#m=<texto em base64url>.
+// O que vem depois do "#" fica só no aparelho (não vai para o servidor da página).
+function textoDoLink(){const h=location.hash||'';if(!/^#m=/.test(h))return '';try{let b=h.slice(3).replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const bin=atob(b),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new TextDecoder().decode(bytes);}catch(e){return '';}}
+function abrirDoLink(){const t=textoDoLink();if(!t)return;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}processarTexto(t);}
+window.addEventListener('hashchange',abrirDoLink);
+// Na internet (https), a página fica guardada no aparelho e abre mesmo sem sinal.
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+
+// ---------- avisos ----------
+let toastTimer;
+function toast(msg,comDesfazer){$('#toast-msg').textContent=msg;$('#toast-btn').hidden=!comDesfazer;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(esconderToast,comDesfazer?5000:3500);}
+function esconderToast(){$('#toast').hidden=true;}
+const aviso=toast;
+$('#toast-btn').onclick=desfazerUltimo;
+function confirmar(msg,sim='Confirmar',nao='Cancelar'){return new Promise(res=>{const d=$('#dlg');$('#dlg-msg').textContent=msg;$('#dlg-yes').textContent=sim;$('#dlg-no').textContent=nao;const fim=v=>{d.close();res(v);};$('#dlg-yes').onclick=()=>fim(true);$('#dlg-no').onclick=()=>fim(false);d.oncancel=e=>{e.preventDefault();fim(false);};d.showModal();});}
+
+// ---------- horímetro (1.3) ----------
+function numeroBr(t){t=String(t||'').trim();if(/,\d+$/.test(t)||/\.\d{3}(\D|$)/.test(t))t=t.replace(/\./g,'').replace(',','.');return Number(t);}
+function fmtNum(v){return Number(v).toLocaleString('pt-BR',{maximumFractionDigits:2});}
+function pedirLeitura(i,acao){return new Promise(res=>{const d=$('#dlg-leitura'),k=norm(i.barco)+'|'+norm(i.ativo),ultima=dados.leituras[k],sugestao=ultima&&!(i.leitura>ultima.valor)?ultima.valor:i.leitura;
+  $('#lt-titulo').textContent=acaoIcone[acao]+' '+acaoNome[acao]+' · '+i.item;
+  $('#lt-sub').textContent=i.barco+' · '+i.ativo;
+  $('#lt-unid').textContent=i.unidade==='km'?'Quilometragem (km)':'Horímetro (h)';
+  $('#lt-info').textContent=(i.leitura!=null?'Leitura na lista: '+fmtNum(i.leitura)+' '+i.unidade:'')+(ultima?(i.leitura!=null?' · ':'')+'Última informada aqui: '+fmtNum(ultima.valor)+' '+i.unidade:'');
+  const inp=$('#lt-valor');inp.value=sugestao!=null&&!isNaN(sugestao)?String(sugestao):'';const erro=$('#lt-erro');erro.textContent='';delete erro.dataset.ok;
+  const fim=v=>{d.close();res(v);};
+  $('#lt-ok').onclick=()=>{const t=inp.value.trim();if(!t){fim(null);return;}const v=numeroBr(t);if(!(v>=0)){erro.textContent='Digite só números.';return;}if(i.leitura!=null&&v<i.leitura&&erro.dataset.ok!==t){erro.textContent='Menor que a leitura da lista ('+fmtNum(i.leitura)+'). Toque de novo em Confirmar se estiver certo.';erro.dataset.ok=t;return;}fim(v);};
+  $('#lt-cancelar').onclick=()=>fim(false);d.oncancel=e=>{e.preventDefault();fim(false);};
+  d.showModal();setTimeout(()=>{inp.focus();inp.select();},50);});}
+
+// Texto compartilhado com o app (WhatsApp → Compartilhar → Campo Corsair)
+window.receberTexto=function(t){const tipo=textoColadoTipo(t);aba=tipo==='leituras'?'leit':tipo==='demandas'?'dem':'pend';colando=true;textoColado=String(t||'');render();toast('Lista recebida. Confira e toque em "Adicionar à lista".');};
+render();
+abrirDoLink();
+</script>
+</body>
+</html>
