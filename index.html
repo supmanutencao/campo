@@ -93,6 +93,20 @@ dialog .row{display:flex;gap:8px}.dialog .row .btn,dialog .row .btn{flex:1}
 .med.ok .med-input input{border-color:#9fd0b2;background:var(--troca-soft)}
 .med .feito{display:block;font-size:12px;color:var(--troca);font-weight:600;margin-top:4px}
 .resumo{font-size:13px;color:var(--muted);margin:0 0 10px}
+/* 1.8 (07/12/2026) leitura pela foto */
+.med-input .cam{border:1px solid var(--border);background:var(--card);border-radius:10px;font-size:20px;line-height:1;padding:9px 10px}
+.foto{position:fixed;inset:0;z-index:30;background:#111;color:#fff;display:flex;flex-direction:column}
+.foto[hidden]{display:none}
+.foto-top{display:flex;align-items:center;gap:8px;padding:12px 14px;background:#1d2a2e}
+.foto-top b{flex:1;font-size:15px}
+.foto-top button{background:none;border:0;color:#fff;font-size:22px;line-height:1;padding:2px 8px}
+.foto-area{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:6px}
+#foto-cv{touch-action:none;display:block}
+.foto-baixo{background:var(--card);color:var(--text);padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+.foto-lido{font-size:26px;font-weight:700;margin:0 0 2px}
+.foto-dica{margin:0;font-size:14px;color:var(--muted)}
+.foto-dica.alerta{color:var(--warn);background:var(--warn-soft);border-radius:8px;padding:6px 8px}
+.foto-baixo .row{display:flex;gap:8px;margin-top:10px}.foto-baixo .row .btn{flex:1;padding:11px 8px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -114,10 +128,12 @@ dialog .row{display:flex;gap:8px}.dialog .row .btn,dialog .row .btn{flex:1}
 <main id="main"></main>
 <div class="toast" id="toast" hidden><span id="toast-msg"></span><button id="toast-btn" hidden>Desfazer</button></div>
 <dialog id="dlg-leitura"><h3 id="lt-titulo" style="margin:0 0 2px;font-size:16px"></h3><p id="lt-sub" style="margin:0 0 12px;color:var(--muted);font-size:13px"></p><label style="display:block;font-weight:600;font-size:14px"><span id="lt-unid">Horímetro (h)</span><input id="lt-valor" type="text" inputmode="decimal" autocomplete="off" style="display:block;width:100%;margin-top:6px;padding:12px;font-size:20px;border:1px solid var(--border);border-radius:10px"></label><p id="lt-info" style="margin:8px 0 4px;color:var(--muted);font-size:12px"></p><p id="lt-erro" style="margin:0 0 10px;color:var(--danger);font-size:13px"></p><p style="margin:0 0 12px;color:var(--muted);font-size:12px">Deixe em branco se não tiver a leitura.</p><div class="row"><button class="btn sec" id="lt-cancelar">Cancelar</button><button class="btn" id="lt-ok">Confirmar</button></div></dialog>
+<div class="foto" id="foto" hidden><div class="foto-top"><b id="foto-titulo">Leitura pela foto</b><button id="foto-fechar" aria-label="Fechar">✕</button></div><div class="foto-area" id="foto-area"><canvas id="foto-cv"></canvas></div><div class="foto-baixo"><p class="foto-lido" id="foto-lido" hidden></p><p class="foto-dica" id="foto-dica"></p><div class="row"><button class="btn sec" id="foto-outra">📷 Outra foto</button><button class="btn sec" id="foto-galeria">🖼️ Galeria</button><button class="btn sec" id="foto-inteira" hidden>Foto inteira</button></div><div class="row"><button class="btn" id="foto-usar" disabled>Usar este número</button></div></div></div>
+<input type="file" accept="image/*" capture="environment" id="foto-cam" hidden><input type="file" accept="image/*" id="foto-gal" hidden>
 <dialog id="dlg"><p id="dlg-msg"></p><div class="row"><button class="btn sec" id="dlg-no">Cancelar</button><button class="btn" id="dlg-yes">Confirmar</button></div></dialog>
 <script>
 'use strict';
-const VERSAO='10';
+const VERSAO='11';
 const CHAVE='corsair-campo-v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -211,6 +227,146 @@ function anotarLeitura(id,texto){
   const v=numeroBr(t);if(!(v>=0))return {m,erro:'Digite só números.'};
   m.valor=v;m.em=new Date().toISOString();dados.leituras[norm(m.barco)+'|'+norm(m.ativo)]={valor:v,em:m.em};salvar();return {m};
 }
+// 1.8 (07/12/2026): leitura pela foto. Digitar continua valendo; o 📷 só ajuda a preencher.
+// Leitor próprio de mostrador digital (7 segmentos), sem internet e sem bibliotecas.
+const SEG7={'1111110':'0','0110000':'1','1101101':'2','1111001':'3','0110011':'4','1011011':'5','1011111':'6','0011111':'6','1110000':'7','1110010':'7','1111111':'8','1111011':'9','1110011':'9'};
+function seg7Otsu(v){const hs=new Array(256).fill(0);for(const x of v)hs[Math.max(0,Math.min(255,x|0))]++;let tot=v.length,sum=0;for(let i=0;i<256;i++)sum+=i*hs[i];let sB=0,wB=0,best=0,th=0;for(let i=0;i<256;i++){wB+=hs[i];if(!wB)continue;const wF=tot-wB;if(!wF)break;sB+=i*hs[i];const mB=sB/wB,mF=(sum-sB)/wF,b=wB*wF*(mB-mF)*(mB-mF);if(b>best){best=b;th=i;}}return th;}
+function seg7Blur(a,W,H,r){const o=new Float32Array(W*H),t=new Float32Array(W*H);for(let y=0;y<H;y++){let s=0,n=0;for(let x=-r;x<W+r;x++){if(x+r<W&&x+r>=0){s+=a[y*W+x+r];n++;}if(x-r-1>=0){s-=a[y*W+x-r-1];n--;}if(x>=0&&x<W)t[y*W+x]=s/n;}}for(let x=0;x<W;x++){let s=0,n=0;for(let y=-r;y<H+r;y++){if(y+r<H&&y+r>=0){s+=t[(y+r)*W+x];n++;}if(y-r-1>=0){s-=t[(y-r-1)*W+x];n--;}if(y>=0&&y<H)o[y*W+x]=s/n;}}return o;}
+function seg7Ler(src,r,claro){
+  const H=96,W=Math.max(40,Math.min(1200,Math.round(r.w*H/r.h)));
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});
+  cx.drawImage(src,r.x,r.y,r.w,r.h,0,0,W,H);const px=cx.getImageData(0,0,W,H).data;
+  const gray=new Float32Array(W*H);for(let i=0;i<W*H;i++)gray[i]=0.299*px[i*4]+0.587*px[i*4+1]+0.114*px[i*4+2];
+  const bg=seg7Blur(gray,W,H,Math.round(H*0.35));
+  const v=new Array(W*H);for(let i=0;i<W*H;i++)v[i]=Math.min(255,Math.max(0,claro?gray[i]-bg[i]:bg[i]-gray[i])*2);
+  // limiar duplo: a mancha precisa ter um ponto bem escuro, mas cresce pelos vizinhos médios (pega o ponto decimal pequeno)
+  const th=Math.max(seg7Otsu(v),24);const m=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m[i]=v[i]>th*0.6?1:0;
+  // manchas: tira as pequenas e a moldura (o que encosta na borda e é comprido)
+  const lab=new Int32Array(W*H),manter=new Set(),pilha=[],caixas=[];let id=0;
+  for(let i=0;i<W*H;i++){if(!m[i]||lab[i])continue;id++;let n=0,x0=W,y0=H,x1=0,y1=0,forte=false;lab[i]=id;pilha.push(i);while(pilha.length){const p=pilha.pop(),x=p%W,y=(p/W)|0;n++;if(v[p]>th)forte=true;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(x>0&&m[p-1]&&!lab[p-1]){lab[p-1]=id;pilha.push(p-1);}if(x<W-1&&m[p+1]&&!lab[p+1]){lab[p+1]=id;pilha.push(p+1);}if(y>0&&m[p-W]&&!lab[p-W]){lab[p-W]=id;pilha.push(p-W);}if(y<H-1&&m[p+W]&&!lab[p+W]){lab[p+W]=id;pilha.push(p+W);}}
+    const w=x1-x0+1,h=y1-y0+1,borda=x0===0||y0===0||x1===W-1||y1===H-1;if(n<H*H*0.0008||!forte)continue;if(borda&&(w>W*0.5||h>H*0.85||n<H*H*0.01))continue;manter.add(id);caixas.push({id,y0,y1});}
+  // faixa dos dígitos (maior bloco de linhas com tinta); depois tira o que passa muito para cima ou para baixo dela (ponteiro, moldura) e mede de novo
+  let faixa=[0,-1];
+  for(let volta=0;volta<2;volta++){
+    for(let i=0;i<W*H;i++)m[i]=manter.has(lab[i])?1:0;
+    const rows=new Array(H).fill(0);for(let y=0;y<H;y++)for(let x=0;x<W;x++)rows[y]+=m[y*W+x];
+    const rmax=Math.max(...rows);if(!rmax)return {texto:''};
+    faixa=[0,-1];let ini=null;for(let y=0;y<=H;y++){const on=y<H&&rows[y]>rmax*0.08;if(on&&ini===null)ini=y;if(!on&&ini!==null){if(y-1-ini>faixa[1]-faixa[0])faixa=[ini,y-1];ini=null;}}
+    if(volta)break;const fh=faixa[1]-faixa[0]+1;for(const c of caixas)if(c.y0<faixa[0]-fh*0.15||c.y1>faixa[1]+fh*0.15)manter.delete(c.id);
+  }
+  const [y0,y1]=faixa,bh=y1-y0+1;if(bh<H*0.2)return {texto:''};
+  // dígitos inclinados (itálico): escolhe a inclinação que deixa mais colunas vazias
+  const off=Math.ceil(0.4*bh);let melhor={s:0,score:-Infinity,proj:null};
+  for(let s=-0.4;s<=0.401;s+=0.02){const proj=new Array(W+off*2).fill(0);for(let y=y0;y<=y1;y++){const d=s*(y1-y);for(let x=0;x<W;x++)if(m[y*W+x]){const xx=Math.round(x-d)+off;if(xx>=0&&xx<proj.length)proj[xx]++;}}let a=proj.findIndex(q=>q>0),b=proj.length-1;while(b>0&&!proj[b])b--;let vaz=0;for(let i=a;i<=b;i++)if(!proj[i])vaz++;const score=vaz-(b-a)*0.5;if(score>melhor.score)melhor={s,score,proj};}
+  const {s,proj}=melhor,pedacos=[];let a=null;
+  for(let i=0;i<=proj.length;i++){const on=i<proj.length&&proj[i]>0;if(on&&a===null)a=i;if(!on&&a!==null){const l=pedacos[pedacos.length-1];if(l&&a-l[1]<=Math.max(1,bh*0.03))l[1]=i-1;else pedacos.push([a,i-1]);a=null;}}
+  const ref=Math.max(...pedacos.map(p=>p[1]-p[0]+1).filter(w=>w>bh*0.3),bh*0.45);
+  const dens=(xa,xb,ya,yb)=>{let n=0,t=0;for(let y=Math.round(ya);y<=Math.round(yb);y++){const d=s*(y1-y);for(let xx=Math.round(xa);xx<=Math.round(xb);xx++){const x=Math.round(xx-off+d);t++;if(x>=0&&x<W&&y>=0&&y<H&&m[y*W+x])n++;}}return t?n/t:0;};
+  const itens=[];
+  for(const [p0,p1] of pedacos){const w=p1-p0+1;let topo=H,base=0;for(let y=y0;y<=y1;y++){const d=s*(y1-y);for(let x=0;x<W;x++)if(m[y*W+x]){const xx=Math.round(x-d)+off;if(xx>=p0&&xx<=p1){if(y<topo)topo=y;if(y>base)base=y;}}}
+    if(base-topo+1<bh*0.3){if(topo>y0+bh*0.6)itens.push({t:'.',p0,p1});continue;}
+    if(w<ref*0.55){itens.push({t:base-topo+1>=bh*0.75?'1':'?',p0,p1,um:true});continue;}
+    const X=f=>p0+f*w,Y=f=>y0+f*bh;
+    const k=[dens(X(.3),X(.7),Y(0),Y(.14)),dens(X(.72),X(1),Y(.16),Y(.42)),dens(X(.72),X(1),Y(.58),Y(.84)),dens(X(.3),X(.7),Y(.86),Y(1)),dens(X(0),X(.28),Y(.58),Y(.84)),dens(X(0),X(.28),Y(.16),Y(.42)),dens(X(.3),X(.7),Y(.43),Y(.57))].map(d=>d>0.22?'1':'0').join('');
+    itens.push({t:SEG7[k]||'?',p0,p1,largo:true});}
+  // os dígitos do mostrador têm espaçamento fixo: o que fica longe do grupo principal é sujeira em volta
+  const dg=itens.filter(i=>i.t!=='.'),lg=dg.filter(i=>i.largo),dif=[];
+  for(let i=1;i<lg.length;i++){const d=lg[i].p1-lg[i-1].p1;if(d<ref*2)dif.push(d);}
+  dif.sort((a,b)=>a-b);const passo=dif.length?dif[dif.length>>1]:ref*1.25;
+  const grupos=[];for(const it of dg){const g=grupos[grupos.length-1];if(g&&it.p1-g[g.length-1].p1<=passo*1.6)g.push(it);else grupos.push([it]);}
+  if(!grupos.length)return {texto:''};
+  let gr=grupos[0];for(const g of grupos)if(g.length>gr.length||(g.length===gr.length&&g.filter(i=>i.largo).length>gr.filter(i=>i.largo).length))gr=g;
+  const ini0=gr[0].p0,fim0=gr[gr.length-1].p1;let texto='';
+  for(const it of itens){if(it.p0<ini0||it.p1>fim0+passo*0.5)continue;
+    if(it.um){const viz=gr.filter(i=>i.largo);if(viz.length){const v=viz.reduce((a,b)=>Math.abs(b.p1-it.p1)<Math.abs(a.p1-it.p1)?b:a),d=Math.abs(v.p1-it.p1),k=Math.round(d/passo);if(k<1||Math.abs(d-k*passo)>passo*0.3){texto+='?';continue;}}}
+    texto+=it.t;}
+  // na dúvida, não responde: outra marca perto do número ou ponto sem número depois dele
+  for(const g of grupos)if(g!==gr&&(g[0].p0>fim0?g[0].p0-fim0:ini0-g[g.length-1].p1)<passo*2)texto+='?';
+  if(/\.$/.test(texto))texto+='?';
+  // dígito encostado na lateral = cortado pela marcação
+  const corta=ini0<=off+Math.max(0,-s*bh)+1||fim0>=W-2+off-Math.max(0,s*bh);
+  return {texto:texto.replace(/^\.+/,''),corta};
+}
+// tenta dígito escuro em fundo claro e, se não der, dígito claro em fundo escuro
+// Lê a marcação e também versões um pouco maiores (pega dígito que ficou de fora); vale o resultado que mais se repete.
+function lerMostrador(src,r){
+  const ok=t=>/^\d+(\.\d+)?$/.test(t),W=src.width,H=src.height,votos=new Map();
+  for(const claro of [false,true]){
+    for(const [fx,fy] of [[0,0],[0.1,0.1],[0.25,0.15],[0.4,0.25],[0.6,0.35]]){
+      const x=Math.max(0,r.x-r.w*fx),y=Math.max(0,r.y-r.h*fy),x1=Math.min(W,r.x+r.w*(1+fx)),y1=Math.min(H,r.y+r.h*(1+fy));
+      const a=seg7Ler(src,{x,y,w:x1-x,h:y1-y},claro);if(ok(a.texto)&&!a.corta)votos.set(a.texto,(votos.get(a.texto)||0)+1);
+    }
+    if(votos.size)break;
+  }
+  // vale o que tem mais dígitos (pedaço cortado tem menos); empate: o que mais se repete, depois o que tem vírgula
+  const nota=(t,c)=>t.replace('.','').length*100+c*2+(t.includes('.')?1:0);
+  let melhor=null,n=-1;for(const [t,c] of votos)if(nota(t,c)>n){melhor=t;n=nota(t,c);}return melhor;
+}
+let foto=null; // {med, img, vista, sel, valor, k}
+function abrirFoto(id,galeria){if(foto)foto.med=id;else foto={med:id};const i=$(galeria?'#foto-gal':'#foto-cam');i.value='';i.click();}
+async function carregarFoto(arq){
+  if(!arq||!foto)return;
+  let fonte;try{fonte=await createImageBitmap(arq);}catch(e){try{fonte=await new Promise((ok,erro)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=erro;im.src=URL.createObjectURL(arq);});URL.revokeObjectURL(fonte.src);}catch(e2){apagarFotoApp();toast('Não foi possível abrir a foto');return;}}
+  const w=fonte.width||fonte.naturalWidth,h=fonte.height||fonte.naturalHeight,f=Math.min(1,2000/Math.max(w,h));
+  const c=document.createElement('canvas');c.width=Math.round(w*f);c.height=Math.round(h*f);c.getContext('2d').drawImage(fonte,0,0,c.width,c.height);if(fonte.close)fonte.close();apagarFotoApp();$('#foto-cam').value='';$('#foto-gal').value='';
+  Object.assign(foto,{img:c,vista:{x:0,y:0,w:c.width,h:c.height},sel:null,valor:null});
+  const m=dados.medidores.find(x=>x.id===foto.med);$('#foto-titulo').textContent='📷 '+(m?m.ativo+' · '+m.barco:'Leitura pela foto');
+  $('#foto').hidden=false;mostrarResultado(null,'Passe o dedo sobre o número do mostrador (só os números).');desenharFoto();
+}
+function desenharFoto(arrasto){
+  if(!foto||!foto.img)return;const area=$('#foto-area'),cv=$('#foto-cv'),v=foto.vista,dpr=window.devicePixelRatio||1;
+  const esc=Math.min((area.clientWidth-12)/v.w,(area.clientHeight-12)/v.h);cv.style.width=Math.round(v.w*esc)+'px';cv.style.height=Math.round(v.h*esc)+'px';
+  cv.width=Math.round(v.w*esc*dpr);cv.height=Math.round(v.h*esc*dpr);foto.k=cv.width/v.w;
+  const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(foto.img,v.x,v.y,v.w,v.h,0,0,cv.width,cv.height);
+  const r=arrasto||foto.sel;if(r){g.lineWidth=3*dpr;g.strokeStyle=arrasto?'#ffd54a':'#4cd964';g.setLineDash(arrasto?[8*dpr,6*dpr]:[]);g.strokeRect((r.x-v.x)*foto.k,(r.y-v.y)*foto.k,r.w*foto.k,r.h*foto.k);}
+  $('#foto-inteira').hidden=v.w>=foto.img.width;
+}
+function mostrarResultado(texto,dica,alerta){const l=$('#foto-lido');l.hidden=!texto;l.textContent=texto||'';const d=$('#foto-dica');d.textContent=dica;d.classList.toggle('alerta',!!alerta);$('#foto-usar').disabled=foto.valor==null;}
+function lerFoto(){
+  const m=dados.medidores.find(x=>x.id===foto.med),t=lerMostrador(foto.img,foto.sel),u=m?' '+m.unidade:'';
+  foto.valor=null;
+  const aproximou=foto.sel.w<foto.vista.w*0.6&&foto.sel.h<foto.vista.h*0.6;
+  if(!t){mostrarResultado(null,aproximou?'Aproximei a foto. Agora passe o dedo só sobre os números.':'Não consegui ler com certeza. Marque de novo só os números, ou tire outra foto mais de perto e de frente. Se preferir, feche e digite.',!aproximou);}
+  else{
+    let v=Number(t),nota='';
+    // ponto decimal apagado na foto: 60208 em vez de 6020,8
+    const lim=m&&m.ultima!=null?(maximoPossivel(m)??m.ultima*1.5+100):null;
+    if(lim!=null&&!t.includes('.')&&v>lim&&v/10>=m.ultima&&v/10<=lim){v=v/10;nota=' Coloquei a vírgula antes do último número; confira.';}
+    foto.valor=v;
+    if(m&&m.ultima!=null&&v<m.ultima)mostrarResultado(fmtNum(v)+u,'Ficou menor que a última ('+fmtNum(m.ultima)+u+'). Confira o número.'+nota,true);
+    else if(lim!=null&&v>lim)mostrarResultado(fmtNum(v)+u,'Ficou muito acima da última ('+fmtNum(m.ultima)+u+'). Confira o número.'+nota,true);
+    else mostrarResultado(fmtNum(v)+u,'Confira com o mostrador. Se estiver errado, marque de novo ou feche e digite.'+nota,!!nota);
+  }
+  // aproxima no número marcado para dar para ajustar com o dedo
+  const s=foto.sel,v=foto.vista;
+  if(s.w<v.w*0.6&&s.h<v.h*0.6){const W=foto.img.width,H=foto.img.height,pw=s.w*0.4,ph=Math.max(s.h*0.8,s.w*0.15);let x=Math.max(0,s.x-pw),y=Math.max(0,s.y-ph),x1=Math.min(W,s.x+s.w+pw),y1=Math.min(H,s.y+s.h+ph);foto.vista={x,y,w:x1-x,h:y1-y};}
+  desenharFoto();
+}
+// A foto não é guardada: fica só na memória enquanto a tela está aberta. No app, a foto da câmera é apagada assim que é lida.
+function apagarFotoApp(){try{if(window.AndroidApp&&AndroidApp.apagarFoto)AndroidApp.apagarFoto();}catch(e){}}
+function fecharFoto(){$('#foto').hidden=true;if(foto)foto.img=null;foto=null;}
+function usarFoto(){
+  if(!foto||foto.valor==null)return;const id=foto.med,v=foto.valor;fecharFoto();
+  const inp=document.querySelector('[data-leit="'+id+'"]');
+  if(inp){inp.value=fmtNum(v);inp.onchange();inp.closest('.med').scrollIntoView({block:'center'});}else{anotarLeitura(id,fmtNum(v));render();}
+  toast('Leitura preenchida pela foto');
+}
+(function(){
+  const cv=$('#foto-cv');let ini=null;
+  const ponto=e=>{const r=cv.getBoundingClientRect(),v=foto.vista;return {x:v.x+Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*v.w,y:v.y+Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))*v.h};};
+  const ret=(a,b)=>({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)});
+  cv.onpointerdown=e=>{if(!foto||!foto.img)return;e.preventDefault();cv.setPointerCapture(e.pointerId);ini=ponto(e);};
+  cv.onpointermove=e=>{if(ini)desenharFoto(ret(ini,ponto(e)));};
+  cv.onpointerup=cv.onpointercancel=e=>{if(!ini)return;const r=ret(ini,ponto(e));ini=null;if(r.w*foto.k<14||r.h*foto.k<8){desenharFoto();return;}foto.sel=r;lerFoto();};
+  $('#foto-cam').onchange=e=>carregarFoto(e.target.files[0]);
+  $('#foto-gal').onchange=e=>carregarFoto(e.target.files[0]);
+  $('#foto-fechar').onclick=fecharFoto;
+  $('#foto-outra').onclick=()=>abrirFoto(foto.med,false);
+  $('#foto-galeria').onclick=()=>abrirFoto(foto.med,true);
+  $('#foto-inteira').onclick=()=>{foto.vista={x:0,y:0,w:foto.img.width,h:foto.img.height};desenharFoto();};
+  $('#foto-usar').onclick=usarFoto;
+  window.addEventListener('resize',()=>{if(foto&&foto.img)desenharFoto();});
+})();
 // 1.6 (01/12/2026): cada retorno leva um código curto ("envio K7Q2"); o Corsair avisa se a mesma mensagem for colada de novo.
 function codigoEnvio(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';const r=new Uint32Array(4);(window.crypto||{getRandomValues:x=>x.map(()=>Math.random()*4e9)}).getRandomValues(r);for(const n of r)c+=a[n%a.length];return c;}
 // Leitura alta demais: o aumento em horas não pode passar das horas do calendário desde a última leitura.
@@ -412,7 +568,7 @@ function telaLeituras(){
   h+='<p class="resumo" id="resumo-leit">'+resumoLeituras()+'</p>';
   const grupos=new Map();for(const m of dados.medidores){if(!grupos.has(m.barco))grupos.set(m.barco,[]);grupos.get(m.barco).push(m);}
   for(const [barco,ms] of grupos){
-    h+='<details class="boat" open><summary>⚓ '+esc(barco)+'<span class="n">'+ms.length+'</span></summary>'+ms.map(m=>'<div class="med'+(m.valor!=null?' ok':'')+'" data-med="'+m.id+'"><div class="med-top"><span class="med-name">'+esc(m.ativo)+'<span class="med-info">Última: '+(m.ultima!=null?fmtNum(m.ultima)+' '+m.unidade+(m.ultimaData?' em '+esc(m.ultimaData):''):'sem leitura')+'</span>'+(m.vinculados?'<span class="med-info">Leva junto: '+esc(m.vinculados)+'</span>':'')+'</span><button class="remove" data-rem-med="'+m.id+'" aria-label="Tirar da lista">✕</button></div><div class="med-input"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="Leitura nova" data-leit="'+m.id+'" value="'+(m.valor!=null?esc(fmtNum(m.valor)):'')+'"><span class="u">'+esc(m.unidade)+'</span></div><span class="med-status">'+statusMedidor(m)+'</span></div>').join('')+'</details>';
+    h+='<details class="boat" open><summary>⚓ '+esc(barco)+'<span class="n">'+ms.length+'</span></summary>'+ms.map(m=>'<div class="med'+(m.valor!=null?' ok':'')+'" data-med="'+m.id+'"><div class="med-top"><span class="med-name">'+esc(m.ativo)+'<span class="med-info">Última: '+(m.ultima!=null?fmtNum(m.ultima)+' '+m.unidade+(m.ultimaData?' em '+esc(m.ultimaData):''):'sem leitura')+'</span>'+(m.vinculados?'<span class="med-info">Leva junto: '+esc(m.vinculados)+'</span>':'')+'</span><button class="remove" data-rem-med="'+m.id+'" aria-label="Tirar da lista">✕</button></div><div class="med-input"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="Leitura nova" data-leit="'+m.id+'" value="'+(m.valor!=null?esc(fmtNum(m.valor)):'')+'"><span class="u">'+esc(m.unidade)+'</span><button class="cam" data-cam="'+m.id+'" aria-label="Ler pela foto">📷</button></div><span class="med-status">'+statusMedidor(m)+'</span></div>').join('')+'</details>';
   }
   return h+rodape();
 }
@@ -454,6 +610,7 @@ function ligar(){
   $('#add')&&($('#add').onclick=()=>processarTexto($('#txt').value));
   document.querySelectorAll('[data-leit]').forEach(inp=>{inp.onchange=()=>{const card=inp.closest('.med'),r=anotarLeitura(Number(inp.dataset.leit),inp.value);if(r.erro){toast(r.erro);inp.value=r.m.valor!=null?fmtNum(r.m.valor):'';return;}card.classList.toggle('ok',r.m.valor!=null);card.querySelector('.med-status').innerHTML=statusMedidor(r.m);atualizarContagemLeituras();};
     inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const todos=[...document.querySelectorAll('[data-leit]')],prox=todos[todos.indexOf(inp)+1];if(prox)prox.focus();else inp.blur();}};});
+  document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>abrirFoto(Number(b.dataset.cam)));
   document.querySelectorAll('[data-rem-med]').forEach(b=>b.onclick=()=>removerMedidor(Number(b.dataset.remMed)));
   $('#enviar-leit')&&($('#enviar-leit').onclick=enviarLeituras);
   $('#enviar-dem')&&($('#enviar-dem').onclick=enviarDemandas);
