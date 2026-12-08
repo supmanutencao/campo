@@ -47,6 +47,9 @@ details.boat>summary .n{margin-left:auto;font-size:12px;font-weight:600;color:va
 .item-meta{display:block;font-size:11px;color:var(--muted);margin-top:2px}
 .aviso{display:block;margin-top:5px;font-size:12px;background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:4px 7px}
 .remove{background:none;border:0;color:var(--muted);font-size:18px;line-height:1;padding:2px 6px}
+details.anotadas>summary{color:var(--troca,#2e7d4f)}
+.anot-dica{font-size:12px;color:var(--muted);margin:0;padding:0 14px 8px}
+details.boat>summary .rem-barco{margin:-6px -6px -6px 0;padding:6px 8px;font-size:17px}
 .acts{display:flex;gap:8px;margin-top:8px}
 .acts button{flex:1;border-radius:10px;padding:11px 6px;font-weight:700;font-size:15px;border:1px solid}
 .b-insp{background:var(--insp-soft);color:var(--insp);border-color:#c5d7ee}
@@ -117,7 +120,7 @@ dialog .row{display:flex;gap:8px}.dialog .row .btn,dialog .row .btn{flex:1}
 </head>
 <body>
 <header>
-  <h1>Campo Corsair <small>Insp/Exec, Troca, Leituras e Demandas</small></h1>
+  <h1>Campo Corsair <small>Insp/Exec, Exec./Troca, Leituras e Demandas</small></h1>
   <div class="tabs" role="tablist">
     <button role="tab" id="tab-pend" aria-selected="true">Pendentes<span class="count" id="c-pend">0</span></button>
     <button role="tab" id="tab-conc" aria-selected="false">Concluídos<span class="count" id="c-conc">0</span></button>
@@ -133,12 +136,14 @@ dialog .row{display:flex;gap:8px}.dialog .row .btn,dialog .row .btn{flex:1}
 <dialog id="dlg"><p id="dlg-msg"></p><div class="row"><button class="btn sec" id="dlg-no">Cancelar</button><button class="btn" id="dlg-yes">Confirmar</button></div></dialog>
 <script>
 'use strict';
-const VERSAO='11';
+const VERSAO='12';
 const CHAVE='corsair-campo-v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-const acaoNome={INSPECAO:'Insp/Exec',TROCA:'Troca',FEITO:'Feito'},acaoIcone={INSPECAO:'🔍',TROCA:'🔄',FEITO:'✅'};
+// 08/12/2026: no app a ação Troca se chama Exec./Troca. A mensagem do WhatsApp continua com "Troca" (é o que o Corsair lê em Atualizar pelo Campo).
+const NOME_TROCA='Exec./Troca';
+const acaoNome={INSPECAO:'Insp/Exec',TROCA:NOME_TROCA,FEITO:'Feito'},acaoMensagem={INSPECAO:'Insp/Exec',TROCA:'Troca',FEITO:'Feito'},acaoIcone={INSPECAO:'🔍',TROCA:'🔄',FEITO:'✅'};
 const dia=iso=>{const d=new Date(iso);return d.toLocaleDateString('pt-BR');};
 const diaHora=iso=>{const d=new Date(iso);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});};
 
@@ -348,7 +353,7 @@ function fecharFoto(){$('#foto').hidden=true;if(foto)foto.img=null;foto=null;}
 function usarFoto(){
   if(!foto||foto.valor==null)return;const id=foto.med,v=foto.valor;fecharFoto();
   const inp=document.querySelector('[data-leit="'+id+'"]');
-  if(inp){inp.value=fmtNum(v);inp.onchange();inp.closest('.med').scrollIntoView({block:'center'});}else{anotarLeitura(id,fmtNum(v));render();}
+  if(inp){inp.value=fmtNum(v);inp.onchange();if(inp.isConnected)inp.closest('.med').scrollIntoView({block:'center'});}else{anotarLeitura(id,fmtNum(v));render();}
   toast('Leitura preenchida pela foto');
 }
 (function(){
@@ -390,6 +395,13 @@ async function copiarLeituras(){
   const texto=mensagemLeituras(dados.medidores.filter(m=>m.valor!=null));
   try{if(window.AndroidApp&&AndroidApp.copiar){AndroidApp.copiar(texto);}else await navigator.clipboard.writeText(texto);toast('Mensagem copiada');}
   catch(e){toast('Não foi possível copiar');}
+}
+// 1.9 (08/12/2026): tirar a embarcação inteira da lista de leituras (grupo dividido entre várias pessoas).
+async function removerBarcoMedidores(barco){
+  const ms=dados.medidores.filter(m=>m.barco===barco);if(!ms.length)return;
+  const anot=ms.filter(m=>m.valor!=null).length;
+  if(!await confirmar('Tirar '+barco+' ('+ms.length+(ms.length===1?' medidor':' medidores')+') da lista de leituras?'+(anot?' '+anot+(anot===1?' leitura anotada ainda não foi enviada e também sai.':' leituras anotadas ainda não foram enviadas e também saem.'):'')))return;
+  dados.medidores=dados.medidores.filter(m=>m.barco!==barco);salvar();ultimo={tipo:'remover-barco',itens:ms};render();toast(barco+' saiu da lista',true);
 }
 async function removerMedidor(id){
   const m=dados.medidores.find(x=>x.id===id);if(!m)return;
@@ -500,12 +512,13 @@ function desfazerUltimo(){
   else if(ultimo.tipo==='limpar'){dados.concluidos.push(...ultimo.itens);}
   else if(ultimo.tipo==='leituras'){dados.medidores.push(...ultimo.itens);dados.medidores.sort((x,y)=>x.id-y.id);}
   else if(ultimo.tipo==='demandas'){dados.demandas=ultimo.antes;}
+  else if(ultimo.tipo==='remover-barco'){dados.medidores.push(...ultimo.itens);dados.medidores.sort((x,y)=>x.id-y.id);}
   else if(ultimo.tipo==='remover-medidor'){dados.medidores.push(ultimo.item);dados.medidores.sort((x,y)=>x.id-y.id);}
   ultimo=null;salvar();render();esconderToast();
 }
 async function remover(id){
   const i=dados.pendentes.find(x=>x.id===id);if(!i)return;
-  if(!await confirmar('Tirar "'+i.item+'" ('+i.ativo+') das pendências sem marcar Inspeção ou Troca?'))return;
+  if(!await confirmar('Tirar "'+i.item+'" ('+i.ativo+') das pendências sem marcar Insp/Exec ou '+NOME_TROCA+'?'))return;
   dados.pendentes=dados.pendentes.filter(x=>x.id!==id);salvar();ultimo={tipo:'remover',item:i};render();toast('Item retirado da lista',true);
 }
 
@@ -516,7 +529,7 @@ function mensagem(lista){
     if(!grupos.has(f.barco))grupos.set(f.barco,new Map());const g=grupos.get(f.barco);if(!g.has(f.ativo))g.set(f.ativo,[]);g.get(f.ativo).push(f);
   }
   const insp=lista.filter(f=>f.acao==='INSPECAO').length,troca=lista.filter(f=>f.acao==='TROCA').length,feitas=lista.filter(f=>f.acao==='FEITO').length;
-  const blocos=[...grupos].map(([barco,ativos])=>'🚤 *'+barco+'*\n'+[...ativos].map(([ativo,fs])=>'*'+ativo+'*\n'+fs.map(f=>acaoIcone[f.acao]+' '+acaoNome[f.acao]+' · '+f.item+' · '+diaHora(f.em)+(f.horimetro!=null?' · '+fmtNum(f.horimetro)+' '+(f.unidade||'h'):'')+(f.ref?' · ref '+f.ref:'')).join('\n')).join('\n\n'));
+  const blocos=[...grupos].map(([barco,ativos])=>'🚤 *'+barco+'*\n'+[...ativos].map(([ativo,fs])=>'*'+ativo+'*\n'+fs.map(f=>acaoIcone[f.acao]+' '+acaoMensagem[f.acao]+' · '+f.item+' · '+diaHora(f.em)+(f.horimetro!=null?' · '+fmtNum(f.horimetro)+' '+(f.unidade||'h'):'')+(f.ref?' · ref '+f.ref:'')).join('\n')).join('\n\n'));
   return ['✅ *CONCLUÍDOS* · '+dia(new Date().toISOString()),linha,blocos.join('\n\n'+linha+'\n'),linha,'Total: '+lista.length+(lista.length===1?' item':' itens')+' ('+[insp?insp+' insp/exec':'',troca?troca+(troca===1?' troca':' trocas'):'',feitas?feitas+(feitas===1?' demanda feita':' demandas feitas'):''].filter(Boolean).join(', ')+')'].join('\n');
 }
 async function enviar(){
@@ -539,7 +552,7 @@ let aba='pend',filtro='',colando=false,textoColado='';
 const abertos=new Set(JSON.parse(sessionStorage.getItem('campo-abertos')||'[]'));
 function agrupar(lista){const g=new Map();for(const i of lista){if(!g.has(i.barco))g.set(i.barco,new Map());const a=g.get(i.barco);if(!a.has(i.ativo))a.set(i.ativo,[]);a.get(i.ativo).push(i);}return g;}
 function render(){
-  $('#c-pend').textContent=dados.pendentes.length;$('#c-conc').textContent=dados.concluidos.length;$('#c-leit').textContent=dados.medidores.length;$('#tab-leit').setAttribute('aria-selected',aba==='leit');$('#c-dem').textContent=dados.demandas.length;$('#tab-dem').setAttribute('aria-selected',aba==='dem');
+  $('#c-pend').textContent=dados.pendentes.length;$('#c-conc').textContent=dados.concluidos.length;$('#c-leit').textContent=dados.medidores.filter(m=>m.valor==null).length;$('#tab-leit').setAttribute('aria-selected',aba==='leit');$('#c-dem').textContent=dados.demandas.length;$('#tab-dem').setAttribute('aria-selected',aba==='dem');
   $('#tab-pend').setAttribute('aria-selected',aba==='pend');$('#tab-conc').setAttribute('aria-selected',aba==='conc');
   $('#main').innerHTML=aba==='pend'?telaPendentes():aba==='leit'?telaLeituras():aba==='dem'?telaDemandas():telaConcluidos();
   ligar();
@@ -554,7 +567,7 @@ function telaPendentes(){
     const n=[...ativos.values()].reduce((t,r)=>t+r.length,0),aberto=termo||abertos.has(barco)||agrupar(dados.pendentes).size===1;
     h+='<details class="boat" data-barco="'+esc(barco)+'"'+(aberto?' open':'')+'><summary>🚤 '+esc(barco)+'<span class="n">'+n+'</span></summary>';
     for(const [ativo,itens] of ativos){
-      h+='<div class="asset"><h3>'+esc(ativo)+'</h3>'+itens.map(i=>'<div class="item" data-id="'+i.id+'"><div class="item-top"><span class="item-name">'+esc(i.item)+(i.tipo==='DEMANDA'?'<span class="item-svc">Demanda'+(i.equipe?' · Equipe: '+esc(i.equipe):'')+'</span>':i.servico&&i.servico!=='A definir'?'<span class="item-svc">Serviço: '+esc(i.servico)+'</span>':'')+'<span class="item-meta">Recebido em '+dia(i.recebido)+(i.unidade&&i.leitura!=null?' · leitura na lista: '+fmtNum(i.leitura)+' '+i.unidade:'')+'</span>'+(i.jaFeito?'<span class="aviso">⚠ Já marcado como '+acaoNome[i.jaFeito.acao]+' em '+diaHora(i.jaFeito.em)+'. Veio de novo na lista.</span>':'')+'</span><button class="remove" data-rem="'+i.id+'" aria-label="Tirar da lista">✕</button></div><div class="acts">'+(i.tipo==='DEMANDA'?'<button class="b-troca" data-marca="FEITO" data-id="'+i.id+'">✅ Feito</button>':'<button class="b-insp" data-marca="INSPECAO" data-id="'+i.id+'">🔍 Insp/Exec</button><button class="b-troca" data-marca="TROCA" data-id="'+i.id+'">🔄 Troca</button>')+'</div></div>').join('')+'</div>';
+      h+='<div class="asset"><h3>'+esc(ativo)+'</h3>'+itens.map(i=>'<div class="item" data-id="'+i.id+'"><div class="item-top"><span class="item-name">'+esc(i.item)+(i.tipo==='DEMANDA'?'<span class="item-svc">Demanda'+(i.equipe?' · Equipe: '+esc(i.equipe):'')+'</span>':i.servico&&i.servico!=='A definir'?'<span class="item-svc">Serviço: '+esc(i.servico)+'</span>':'')+'<span class="item-meta">Recebido em '+dia(i.recebido)+(i.unidade&&i.leitura!=null?' · leitura na lista: '+fmtNum(i.leitura)+' '+i.unidade:'')+'</span>'+(i.jaFeito?'<span class="aviso">⚠ Já marcado como '+acaoNome[i.jaFeito.acao]+' em '+diaHora(i.jaFeito.em)+'. Veio de novo na lista.</span>':'')+'</span><button class="remove" data-rem="'+i.id+'" aria-label="Tirar da lista">✕</button></div><div class="acts">'+(i.tipo==='DEMANDA'?'<button class="b-troca" data-marca="FEITO" data-id="'+i.id+'">✅ Feito</button>':'<button class="b-insp" data-marca="INSPECAO" data-id="'+i.id+'">🔍 Insp/Exec</button><button class="b-troca" data-marca="TROCA" data-id="'+i.id+'">🔄 '+NOME_TROCA+'</button>')+'</div></div>').join('')+'</div>';
     }
     h+='</details>';
   }
@@ -566,13 +579,21 @@ function telaLeituras(){
   let h='<div class="toolbar"><button class="btn" id="enviar-leit"'+(feitas?'':' disabled')+'>📤 Enviar '+(feitas?feitas+' ':'')+'pelo WhatsApp</button><button class="btn sec" id="copiar-leit"'+(feitas?'':' disabled')+'>Copiar</button></div><div class="toolbar"><button class="btn sec" id="abrir-colar">📥 Colar lista de leituras</button></div>'+painelColar();
   if(!dados.medidores.length)return h+(colando?'':'<div class="empty"><b>Nenhum medidor na lista</b>No Corsair, em Leituras e medidores, toque em "Listar" e envie a lista pelo WhatsApp. Depois cole aqui.</div>')+rodape();
   h+='<p class="resumo" id="resumo-leit">'+resumoLeituras()+'</p>';
-  const grupos=new Map();for(const m of dados.medidores){if(!grupos.has(m.barco))grupos.set(m.barco,[]);grupos.get(m.barco).push(m);}
+  // 1.9 (08/12/2026): o que já foi anotado sai da lista do que falta ler e fica em "Anotadas · falta enviar".
+  const faltam=dados.medidores.filter(m=>m.valor==null),anotadas=dados.medidores.filter(m=>m.valor!=null);
+  const grupos=new Map();for(const m of faltam){if(!grupos.has(m.barco))grupos.set(m.barco,[]);grupos.get(m.barco).push(m);}
+  if(!faltam.length)h+='<div class="empty"><b>Tudo anotado</b>Confira em "Anotadas" abaixo e toque em "Enviar pelo WhatsApp".</div>';
   for(const [barco,ms] of grupos){
-    h+='<details class="boat" open><summary>⚓ '+esc(barco)+'<span class="n">'+ms.length+'</span></summary>'+ms.map(m=>'<div class="med'+(m.valor!=null?' ok':'')+'" data-med="'+m.id+'"><div class="med-top"><span class="med-name">'+esc(m.ativo)+'<span class="med-info">Última: '+(m.ultima!=null?fmtNum(m.ultima)+' '+m.unidade+(m.ultimaData?' em '+esc(m.ultimaData):''):'sem leitura')+'</span>'+(m.vinculados?'<span class="med-info">Leva junto: '+esc(m.vinculados)+'</span>':'')+'</span><button class="remove" data-rem-med="'+m.id+'" aria-label="Tirar da lista">✕</button></div><div class="med-input"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="Leitura nova" data-leit="'+m.id+'" value="'+(m.valor!=null?esc(fmtNum(m.valor)):'')+'"><span class="u">'+esc(m.unidade)+'</span><button class="cam" data-cam="'+m.id+'" aria-label="Ler pela foto">📷</button></div><span class="med-status">'+statusMedidor(m)+'</span></div>').join('')+'</details>';
+    h+='<details class="boat" open><summary>⚓ '+esc(barco)+'<span class="n">'+ms.length+'</span><button class="remove rem-barco" data-rem-barco-med="'+encodeURIComponent(barco)+'" aria-label="Tirar a embarcação inteira da lista">✕</button></summary>'+ms.map(m=>cardMedidor(m,false)).join('')+'</details>';
   }
+  if(anotadas.length)h+='<details class="boat anotadas"'+(anotadasAbertas?' open':'')+'><summary>✓ Anotadas · falta enviar<span class="n">'+anotadas.length+'</span></summary><p class="anot-dica">Para corrigir, toque no número. Apagando o número, o medidor volta para a lista.</p>'+anotadas.map(m=>cardMedidor(m,true)).join('')+'</details>';
   return h+rodape();
 }
-function resumoLeituras(){const n=dados.medidores.length,f=dados.medidores.filter(m=>m.valor!=null).length;return f+' de '+n+(n===1?' medidor anotado':' medidores anotados')+'. Deixe em branco o que não leu: ele continua na lista.';}
+let anotadasAbertas=false;
+function cardMedidor(m,comBarco){
+  return '<div class="med'+(m.valor!=null?' ok':'')+'" data-med="'+m.id+'"><div class="med-top"><span class="med-name">'+esc(m.ativo)+(comBarco?'<span class="med-info">⚓ '+esc(m.barco)+'</span>':'')+'<span class="med-info">Última: '+(m.ultima!=null?fmtNum(m.ultima)+' '+m.unidade+(m.ultimaData?' em '+esc(m.ultimaData):''):'sem leitura')+'</span>'+(m.vinculados?'<span class="med-info">Leva junto: '+esc(m.vinculados)+'</span>':'')+'</span><button class="remove" data-rem-med="'+m.id+'" aria-label="Tirar da lista">✕</button></div><div class="med-input"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="Leitura nova" data-leit="'+m.id+'" value="'+(m.valor!=null?esc(fmtNum(m.valor)):'')+'"><span class="u">'+esc(m.unidade)+'</span><button class="cam" data-cam="'+m.id+'" aria-label="Ler pela foto">📷</button></div><span class="med-status">'+statusMedidor(m)+'</span></div>';
+}
+function resumoLeituras(){const n=dados.medidores.length,f=dados.medidores.filter(m=>m.valor!=null).length,r=n-f;return (r?r+(r===1?' medidor falta ler':' medidores faltam ler'):'Nenhum medidor falta ler')+(f?' · '+f+(f===1?' anotado':' anotados')+', falta enviar':'')+'. Ao anotar, o medidor sai da lista.';}
 function statusMedidor(m){if(m.valor==null)return '';const menor=m.ultima!=null&&m.valor<m.ultima,max=maximoPossivel(m),alta=!menor&&max!=null&&m.valor>max;return (menor?'<span class="aviso">⚠ Menor que a última ('+fmtNum(m.ultima)+' '+esc(m.unidade)+'). Confira antes de enviar.</span>':'')+(alta?'<span class="aviso">⚠ Aumento de '+fmtNum(m.valor-m.ultima)+' h desde '+esc(m.ultimaData)+', mais do que o tempo que passou. Confira antes de enviar.</span>':'')+'<span class="feito">✓ Anotado em '+diaHora(m.em)+'</span>';}
 function telaDemandas(){
   const n=marcadasParaEnviar().length;
@@ -593,7 +614,7 @@ function telaDemandas(){
 function telaConcluidos(){
   const lista=[...dados.concluidos].sort((a,b)=>b.em.localeCompare(a.em));
   let h='<div class="toolbar"><button class="btn" id="enviar"'+(lista.length?'':' disabled')+'>📤 Enviar pelo WhatsApp</button><button class="btn sec" id="copiar"'+(lista.length?'':' disabled')+'>Copiar</button></div>';
-  if(!lista.length)return h+'<div class="empty"><b>Nada concluído ainda</b>Os itens marcados como Inspeção ou Troca aparecem aqui, com a data, para enviar pelo WhatsApp.</div>'+rodape();
+  if(!lista.length)return h+'<div class="empty"><b>Nada concluído ainda</b>Os itens marcados como Insp/Exec ou '+NOME_TROCA+' aparecem aqui, com a data, para enviar pelo WhatsApp.</div>'+rodape();
   for(const [barco,ativos] of agrupar(lista)){
     h+='<details class="boat" open><summary>🚤 '+esc(barco)+'<span class="n">'+[...ativos.values()].reduce((t,r)=>t+r.length,0)+'</span></summary>';
     for(const [ativo,itens] of ativos)h+='<div class="asset"><h3>'+esc(ativo)+'</h3>'+itens.map(f=>'<div class="item"><div class="done-row"><span><span class="tag '+f.acao+'">'+acaoIcone[f.acao]+' '+acaoNome[f.acao]+'</span><b>'+esc(f.item)+'</b><span class="item-meta">Marcado em '+diaHora(f.em)+(f.horimetro!=null?' · '+fmtNum(f.horimetro)+' '+(f.unidade||'h'):'')+(f.enviado?' · <span class="sent">enviado ✓</span>':'')+'</span></span><button class="undo" data-undo="'+f.id+'">↩ Voltar</button></div></div>').join('')+'</div>';
@@ -608,10 +629,12 @@ function ligar(){
   $('#txt')&&($('#txt').oninput=e=>textoColado=e.target.value);
   $('#colar-auto')&&($('#colar-auto').onclick=async()=>{let t='';try{t=window.AndroidApp&&AndroidApp.lerColagem?AndroidApp.lerColagem():await navigator.clipboard.readText();}catch(e){}if(t){textoColado=t;$('#txt').value=t;}else toast('Toque e segure no campo e escolha Colar');});
   $('#add')&&($('#add').onclick=()=>processarTexto($('#txt').value));
-  document.querySelectorAll('[data-leit]').forEach(inp=>{inp.onchange=()=>{const card=inp.closest('.med'),r=anotarLeitura(Number(inp.dataset.leit),inp.value);if(r.erro){toast(r.erro);inp.value=r.m.valor!=null?fmtNum(r.m.valor):'';return;}card.classList.toggle('ok',r.m.valor!=null);card.querySelector('.med-status').innerHTML=statusMedidor(r.m);atualizarContagemLeituras();};
+  document.querySelectorAll('[data-leit]').forEach(inp=>{inp.onchange=()=>{const card=inp.closest('.med'),antes=card.classList.contains('ok'),r=anotarLeitura(Number(inp.dataset.leit),inp.value);if(r.erro){toast(r.erro);inp.value=r.m.valor!=null?fmtNum(r.m.valor):'';return;}if(antes!==(r.m.valor!=null)){moverMedidor(r.m);return;}card.classList.toggle('ok',r.m.valor!=null);card.querySelector('.med-status').innerHTML=statusMedidor(r.m);atualizarContagemLeituras();};
     inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const todos=[...document.querySelectorAll('[data-leit]')],prox=todos[todos.indexOf(inp)+1];if(prox)prox.focus();else inp.blur();}};});
   document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>abrirFoto(Number(b.dataset.cam)));
   document.querySelectorAll('[data-rem-med]').forEach(b=>b.onclick=()=>removerMedidor(Number(b.dataset.remMed)));
+  const anot=document.querySelector('details.anotadas');if(anot)anot.ontoggle=()=>{anotadasAbertas=anot.open;};
+  document.querySelectorAll('[data-rem-barco-med]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();removerBarcoMedidores(decodeURIComponent(b.dataset.remBarcoMed));});
   $('#enviar-leit')&&($('#enviar-leit').onclick=enviarLeituras);
   $('#enviar-dem')&&($('#enviar-dem').onclick=enviarDemandas);
   $('#copiar-dem')&&($('#copiar-dem').onclick=copiarDemandas);
@@ -632,6 +655,11 @@ $('#tab-pend').onclick=()=>{aba='pend';render();};
 $('#tab-conc').onclick=()=>{aba='conc';colando=false;render();};
 $('#tab-leit').onclick=()=>{aba='leit';render();};
 $('#tab-dem').onclick=()=>{aba='dem';render();};
+function moverMedidor(m){
+  // Espera o foco mudar (Enter ou toque em outro campo) e redesenha mantendo o campo que estava em uso.
+  const aviso=m.valor!=null&&statusMedidor(m).includes('class="aviso"');if(aviso)anotadasAbertas=true;
+  setTimeout(()=>{const foco=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.leit:null,y=window.scrollY;render();window.scrollTo(0,y);if(foco){const i=document.querySelector('[data-leit="'+foco+'"]');if(i)i.focus({preventScroll:true});}toast(aviso?'⚠ Confira '+m.ativo+' ('+m.barco+') em Anotadas':m.valor!=null?'✓ '+m.ativo+' ('+m.barco+') anotado':m.ativo+' voltou para a lista');},0);
+}
 function atualizarContagemLeituras(){const f=dados.medidores.filter(m=>m.valor!=null).length,b=$('#enviar-leit'),c=$('#copiar-leit'),r=$('#resumo-leit');if(b){b.disabled=!f;b.textContent='📤 Enviar '+(f?f+' ':'')+'pelo WhatsApp';}if(c)c.disabled=!f;if(r)r.textContent=resumoLeituras();}
 
 // Recebe um texto (colado, compartilhado ou vindo de um link) e coloca na aba certa.

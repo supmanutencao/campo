@@ -1,7 +1,7 @@
 {
   "name": "Campo Corsair",
   "short_name": "Campo Corsair",
-  "description": "Insp/Exec, Troca, Leituras e Demandas do Corsair, no celular.",
+  "description": "Insp/Exec, Exec./Troca, Leituras e Demandas do Corsair, no celular.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
