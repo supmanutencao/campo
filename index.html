@@ -55,7 +55,7 @@ details.boat>summary .rem-barco{margin:-6px -6px -6px 0;padding:6px 8px;font-siz
 .b-insp{background:var(--insp-soft);color:var(--insp);border-color:#c5d7ee}
 .b-troca{background:var(--troca-soft);color:var(--troca);border-color:#c3e2cd}
 .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;margin-right:6px}
-.tag.INSPECAO{background:var(--insp-soft);color:var(--insp)}.tag.TROCA,.tag.FEITO{background:var(--troca-soft);color:var(--troca)}
+.tag.INSPECAO,.tag.REVISAO{background:var(--insp-soft);color:var(--insp)}.tag.TROCA,.tag.FEITO{background:var(--troca-soft);color:var(--troca)}
 .done-row{display:flex;gap:8px;align-items:center}
 .done-row .undo{margin-left:auto;background:none;border:1px solid var(--border);border-radius:8px;color:var(--accent);font-size:13px;padding:6px 9px;white-space:nowrap}
 .sent{font-size:11px;color:var(--troca);font-weight:600}
@@ -136,14 +136,14 @@ dialog .row{display:flex;gap:8px}.dialog .row .btn,dialog .row .btn{flex:1}
 <dialog id="dlg"><p id="dlg-msg"></p><div class="row"><button class="btn sec" id="dlg-no">Cancelar</button><button class="btn" id="dlg-yes">Confirmar</button></div></dialog>
 <script>
 'use strict';
-const VERSAO='12';
+const VERSAO='13';
 const CHAVE='corsair-campo-v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
 // 08/12/2026: no app a ação Troca se chama Exec./Troca. A mensagem do WhatsApp continua com "Troca" (é o que o Corsair lê em Atualizar pelo Campo).
 const NOME_TROCA='Exec./Troca';
-const acaoNome={INSPECAO:'Insp/Exec',TROCA:NOME_TROCA,FEITO:'Feito'},acaoMensagem={INSPECAO:'Insp/Exec',TROCA:'Troca',FEITO:'Feito'},acaoIcone={INSPECAO:'🔍',TROCA:'🔄',FEITO:'✅'};
+const acaoNome={INSPECAO:'Insp/Exec',TROCA:NOME_TROCA,FEITO:'Feito',REVISAO:'Revisado'},acaoMensagem={INSPECAO:'Insp/Exec',TROCA:'Troca',FEITO:'Feito',REVISAO:'Revisado'},acaoIcone={INSPECAO:'🔍',TROCA:'🔄',FEITO:'✅',REVISAO:'🔧'};
 const dia=iso=>{const d=new Date(iso);return d.toLocaleDateString('pt-BR');};
 const diaHora=iso=>{const d=new Date(iso);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});};
 
@@ -169,7 +169,7 @@ function lerLista(texto){
     if((m=linha.match(/^🚤\s*\*([^*]+)\*/))){barco=m[1].trim();ativo='';demanda=false;leitura=null;continue;}
     // 1.3: "Leitura atual: 2.048 h" (embaixo do ativo) e "· ref P140" (no fim da linha [ ] Revisado [ ] Trocado)
     if((m=linha.match(/^Leitura atual:\s*([\d.,]+)\s*(h|km)\b/i))){leitura={valor:numeroBr(m[1]),unidade:m[2].toLowerCase()};continue;}
-    if((m=linha.match(/\bref\s+([PW]\d+)\s*$/))&&itens.length&&/\[\s?\]/.test(linha)){const u=itens[itens.length-1];if(!u.ref){u.ref=m[1];if(leitura&&u.ativo===ativo){u.leitura=leitura.valor;u.unidade=leitura.unidade;}}continue;}
+    if((m=linha.match(/\bref\s+([PW]\d+)\s*$/))&&itens.length&&/\[\s?\]/.test(linha)){const u=itens[itens.length-1];if(!u.ref){u.ref=m[1];if(/Revisado/i.test(linha)&&!/Trocado/i.test(linha))u.revisao=true;if(leitura&&u.ativo===ativo){u.leitura=leitura.valor;u.unidade=leitura.unidade;}}continue;}
     if(/^📌/.test(linha)){demanda=true;barco='';ativo='';continue;}
     if(/^📋|^━|^✅|^Marque\b|^\[ \]/.test(linha)||/\[\s?\]\s*Revisado/i.test(linha))continue;
     if((m=linha.match(/^\*([^*]+)\*\s*$/))){if(demanda){barco=m[1].trim();ativo='Demandas';}else ativo=m[1].trim();leitura=null;continue;}
@@ -190,10 +190,10 @@ function adicionarLista(texto){
   const agora=new Date().toISOString(),pend=new Set(dados.pendentes.map(chave)),vistos=new Set();let novos=0,jaPend=0,jaFeitos=0;
   for(const i of lidos){
     const k=chave(i);if(vistos.has(k))continue;vistos.add(k);
-    if(pend.has(k)){jaPend++;const ja=dados.pendentes.find(x=>chave(x)===k);if(ja&&i.ref){ja.ref=i.ref;ja.leitura=i.leitura;ja.unidade=i.unidade;}continue;}
+    if(pend.has(k)){jaPend++;const ja=dados.pendentes.find(x=>chave(x)===k);if(ja&&i.ref){ja.ref=i.ref;ja.leitura=i.leitura;ja.unidade=i.unidade;if(i.revisao)ja.revisao=true;else delete ja.revisao;}continue;}
     const feito=dados.registro[k];
     const novo={id:dados.seq++,barco:i.barco,ativo:i.ativo,item:i.item,servico:i.servico,recebido:agora};
-    if(i.ref){novo.ref=i.ref;if(i.unidade){novo.leitura=i.leitura;novo.unidade=i.unidade;}}
+    if(i.ref){novo.ref=i.ref;if(i.unidade){novo.leitura=i.leitura;novo.unidade=i.unidade;}}if(i.revisao)novo.revisao=true;
     if(i.tipo){novo.tipo=i.tipo;novo.equipe=i.equipe;}
     if(feito){novo.jaFeito=feito;jaFeitos++;}
     dados.pendentes.push(novo);novos++;
@@ -496,7 +496,7 @@ function desfazerMarcacao(feitoId){
   const f=dados.concluidos.find(x=>x.id===feitoId);if(!f)return;
   dados.concluidos=dados.concluidos.filter(x=>x.id!==feitoId);
   const volta={id:f.id,barco:f.barco,ativo:f.ativo,item:f.item,servico:f.servico,recebido:f.recebido};
-  if(f.ref){volta.ref=f.ref;if(f.unidade){volta.leitura=f.leitura;volta.unidade=f.unidade;}}
+  if(f.ref){volta.ref=f.ref;if(f.unidade){volta.leitura=f.leitura;volta.unidade=f.unidade;}}if(f.revisao)volta.revisao=true;
   if(f.tipo){volta.tipo=f.tipo;volta.equipe=f.equipe;}
   if(!dados.pendentes.some(x=>chave(x)===chave(f)))dados.pendentes.push(volta);
   const k=chave(f),outro=dados.concluidos.filter(x=>chave(x)===k).pop();
@@ -528,9 +528,9 @@ function mensagem(lista){
   for(const f of [...lista].sort((a,b)=>a.em.localeCompare(b.em))){
     if(!grupos.has(f.barco))grupos.set(f.barco,new Map());const g=grupos.get(f.barco);if(!g.has(f.ativo))g.set(f.ativo,[]);g.get(f.ativo).push(f);
   }
-  const insp=lista.filter(f=>f.acao==='INSPECAO').length,troca=lista.filter(f=>f.acao==='TROCA').length,feitas=lista.filter(f=>f.acao==='FEITO').length;
+  const insp=lista.filter(f=>f.acao==='INSPECAO').length,troca=lista.filter(f=>f.acao==='TROCA').length,feitas=lista.filter(f=>f.acao==='FEITO').length,revis=lista.filter(f=>f.acao==='REVISAO').length;
   const blocos=[...grupos].map(([barco,ativos])=>'🚤 *'+barco+'*\n'+[...ativos].map(([ativo,fs])=>'*'+ativo+'*\n'+fs.map(f=>acaoIcone[f.acao]+' '+acaoMensagem[f.acao]+' · '+f.item+' · '+diaHora(f.em)+(f.horimetro!=null?' · '+fmtNum(f.horimetro)+' '+(f.unidade||'h'):'')+(f.ref?' · ref '+f.ref:'')).join('\n')).join('\n\n'));
-  return ['✅ *CONCLUÍDOS* · '+dia(new Date().toISOString()),linha,blocos.join('\n\n'+linha+'\n'),linha,'Total: '+lista.length+(lista.length===1?' item':' itens')+' ('+[insp?insp+' insp/exec':'',troca?troca+(troca===1?' troca':' trocas'):'',feitas?feitas+(feitas===1?' demanda feita':' demandas feitas'):''].filter(Boolean).join(', ')+')'].join('\n');
+  return ['✅ *CONCLUÍDOS* · '+dia(new Date().toISOString()),linha,blocos.join('\n\n'+linha+'\n'),linha,'Total: '+lista.length+(lista.length===1?' item':' itens')+' ('+[revis?revis+(revis===1?' revisão':' revisões'):'',insp?insp+' insp/exec':'',troca?troca+(troca===1?' troca':' trocas'):'',feitas?feitas+(feitas===1?' demanda feita':' demandas feitas'):''].filter(Boolean).join(', ')+')'].join('\n');
 }
 async function enviar(){
   const lista=dados.concluidos;if(!lista.length)return;
@@ -567,7 +567,7 @@ function telaPendentes(){
     const n=[...ativos.values()].reduce((t,r)=>t+r.length,0),aberto=termo||abertos.has(barco)||agrupar(dados.pendentes).size===1;
     h+='<details class="boat" data-barco="'+esc(barco)+'"'+(aberto?' open':'')+'><summary>🚤 '+esc(barco)+'<span class="n">'+n+'</span></summary>';
     for(const [ativo,itens] of ativos){
-      h+='<div class="asset"><h3>'+esc(ativo)+'</h3>'+itens.map(i=>'<div class="item" data-id="'+i.id+'"><div class="item-top"><span class="item-name">'+esc(i.item)+(i.tipo==='DEMANDA'?'<span class="item-svc">Demanda'+(i.equipe?' · Equipe: '+esc(i.equipe):'')+'</span>':i.servico&&i.servico!=='A definir'?'<span class="item-svc">Serviço: '+esc(i.servico)+'</span>':'')+'<span class="item-meta">Recebido em '+dia(i.recebido)+(i.unidade&&i.leitura!=null?' · leitura na lista: '+fmtNum(i.leitura)+' '+i.unidade:'')+'</span>'+(i.jaFeito?'<span class="aviso">⚠ Já marcado como '+acaoNome[i.jaFeito.acao]+' em '+diaHora(i.jaFeito.em)+'. Veio de novo na lista.</span>':'')+'</span><button class="remove" data-rem="'+i.id+'" aria-label="Tirar da lista">✕</button></div><div class="acts">'+(i.tipo==='DEMANDA'?'<button class="b-troca" data-marca="FEITO" data-id="'+i.id+'">✅ Feito</button>':'<button class="b-insp" data-marca="INSPECAO" data-id="'+i.id+'">🔍 Insp/Exec</button><button class="b-troca" data-marca="TROCA" data-id="'+i.id+'">🔄 '+NOME_TROCA+'</button>')+'</div></div>').join('')+'</div>';
+      h+='<div class="asset"><h3>'+esc(ativo)+'</h3>'+itens.map(i=>'<div class="item" data-id="'+i.id+'"><div class="item-top"><span class="item-name">'+esc(i.item)+(i.tipo==='DEMANDA'?'<span class="item-svc">Demanda'+(i.equipe?' · Equipe: '+esc(i.equipe):'')+'</span>':i.servico&&i.servico!=='A definir'?'<span class="item-svc">Serviço: '+esc(i.servico)+'</span>':'')+'<span class="item-meta">Recebido em '+dia(i.recebido)+(i.unidade&&i.leitura!=null?' · leitura na lista: '+fmtNum(i.leitura)+' '+i.unidade:'')+'</span>'+(i.jaFeito?'<span class="aviso">⚠ Já marcado como '+acaoNome[i.jaFeito.acao]+' em '+diaHora(i.jaFeito.em)+'. Veio de novo na lista.</span>':'')+'</span><button class="remove" data-rem="'+i.id+'" aria-label="Tirar da lista">✕</button></div><div class="acts">'+(i.tipo==='DEMANDA'?'<button class="b-troca" data-marca="FEITO" data-id="'+i.id+'">✅ Feito</button>':i.revisao?'<button class="b-insp" data-marca="REVISAO" data-id="'+i.id+'">🔧 Revisado</button>':'<button class="b-insp" data-marca="INSPECAO" data-id="'+i.id+'">🔍 Insp/Exec</button><button class="b-troca" data-marca="TROCA" data-id="'+i.id+'">🔄 '+NOME_TROCA+'</button>')+'</div></div>').join('')+'</div>';
     }
     h+='</details>';
   }
