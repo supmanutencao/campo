@@ -136,7 +136,7 @@ dialog .row{display:flex;gap:8px}.dialog .row .btn,dialog .row .btn{flex:1}
 <dialog id="dlg"><p id="dlg-msg"></p><div class="row"><button class="btn sec" id="dlg-no">Cancelar</button><button class="btn" id="dlg-yes">Confirmar</button></div></dialog>
 <script>
 'use strict';
-const VERSAO='13';
+const VERSAO='14';
 const CHAVE='corsair-campo-v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -218,12 +218,16 @@ function lerLeituras(texto){
 }
 function adicionarLeituras(lidos){
   const agora=new Date().toISOString();let novos=0,atualizados=0;
+  // 20/12/2026: a lista nova substitui a anterior. Medidores antigos ainda sem leitura e que não vieram
+  // na lista nova saem (eram pedidos antigos); os já anotados e não enviados ficam, para não perder leitura.
+  const refsNovas=new Set(lidos.map(l=>l.ref)),removidos=dados.medidores.filter(m=>m.valor==null&&!refsNovas.has(m.ref));
+  if(removidos.length){const ids=new Set(removidos.map(m=>m.id));dados.medidores=dados.medidores.filter(m=>!ids.has(m.id));}
   for(const l of lidos){
     const ja=dados.medidores.find(x=>x.ref===l.ref);
     if(ja){Object.assign(ja,{barco:l.barco,ativo:l.ativo,unidade:l.unidade,ultima:l.ultima,ultimaData:l.ultimaData,vinculados:l.vinculados,recebido:agora});atualizados++;}
     else{dados.medidores.push(Object.assign({id:dados.seq++,recebido:agora,valor:null,em:null},l));novos++;}
   }
-  salvar();return {novos,atualizados};
+  salvar();return {novos,atualizados,removidos};
 }
 function anotarLeitura(id,texto){
   const m=dados.medidores.find(x=>x.id===id);if(!m)return {};
@@ -665,7 +669,7 @@ function atualizarContagemLeituras(){const f=dados.medidores.filter(m=>m.valor!=
 // Recebe um texto (colado, compartilhado ou vindo de um link) e coloca na aba certa.
 function processarTexto(t){const lidosL=lerLeituras(t),lidasD=lerDemandas(t);
   if(lidasD.length&&!lidosL.length){const r=adicionarDemandas(lidasD);colando=false;textoColado='';aba='dem';render();toast(r.novas+(r.novas===1?' demanda nova':' demandas novas')+(r.atualizadas?' · '+r.atualizadas+(r.atualizadas===1?' atualizada':' atualizadas'):''));return true;}
-  if(lidosL.length){const r=adicionarLeituras(lidosL);colando=false;textoColado='';aba='leit';render();toast(r.novos+(r.novos===1?' medidor novo':' medidores novos')+(r.atualizados?' · '+r.atualizados+' já estavam na lista':''));return true;}
+  if(lidosL.length){const r=adicionarLeituras(lidosL),sairam=r.removidos.length;if(sairam)ultimo={tipo:'remover-barco',itens:r.removidos};colando=false;textoColado='';aba='leit';render();toast(r.novos+(r.novos===1?' medidor novo':' medidores novos')+(r.atualizados?' · '+r.atualizados+' já estavam na lista':'')+(sairam?' · '+sairam+(sairam===1?' da lista anterior, sem leitura, saiu':' da lista anterior, sem leitura, saíram'):''),sairam>0);if(sairam){clearTimeout(toastTimer);toastTimer=setTimeout(esconderToast,30000);}return true;}
   const r=adicionarLista(t);if(r.erro){toast(r.erro);return false;}colando=false;textoColado='';aba='pend';render();toast(r.novos+(r.novos===1?' item novo':' itens novos')+(r.jaPend?' · '+r.jaPend+' já pendentes':'')+(r.jaFeitos?' · '+r.jaFeitos+' já marcados antes':''));return true;}
 
 // ---------- 1.8 (01/12/2026): versão por link ----------
